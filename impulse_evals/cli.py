@@ -1342,6 +1342,12 @@ async def _agent_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
         return _custom_rows(cfg)
     if cfg.agent.adapter == "http":
         return await _http_rows(cfg, toml)
+    if cfg.agent.adapter == "realtime":   # Track B, Step 11
+        from impulse_evals.adapters import realtime_adapter
+
+        rows = [_Row(*row) for row in await realtime_adapter.doctor_rows(cfg, redact=_redact)]
+        name = ((cfg.agent.realtime.api_key_env if cfg.agent.realtime else None) or "").strip()
+        return rows + ([_key_row("Realtime server key", name, toml)] if name else [])
     return await _generic_rows(cfg)
 
 

@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+# Impulse against the Hugging Face speech-to-speech pipeline (agent.adapter: realtime), with a local
+# judge and simulator through LiteLLM (Ollama) and local caller voice (local_hf).
+# This combination has NOT been tested end to end; every part is tested on its own. See
+# docs/realtime-adapter.md. Small local judges are weaker than large hosted ones: use a strong judge
+# for release gates.
+#
+# 1. The agent under test (its own environment; Impulse does not install or choose its models):
+#      pip install speech-to-speech
+#      speech-to-speech serve        (WebSocket at ws://127.0.0.1:8765/v1/realtime; point its LLM at
+#                                     any OpenAI-compatible server with --llm_backend / --responses_api_base_url)
+# 2. Impulse:
+#      pip install -e ".[realtime,local]"
+#      impulse init --profile free   (writes your Ollama models to .impulse/config.toml)
+#      set voice_config.tts.model / voice_config.stt.model below, or delete voice_config for text turns
+# 3. impulse doctor examples/realtime_hf/config.yaml
+#    impulse run examples/realtime_hf/config.yaml --concurrency 1
+
+agent:
+  type: voice
+  adapter: realtime
+  system_prompt: "../system_prompt.txt"   # sent as the session instructions (send_instructions: true)
+  realtime:
+    url: "ws://localhost:8765/v1/realtime"
+    model: null                 # OpenAI Realtime needs ?model=; the Hugging Face server ignores it
+    voice: null                 # the server's default voice
+    api_key_env: null           # the Hugging Face server has no authentication
+    turn_timeout_s: 60          # local models on a laptop CPU can be slow
+    sample_rate: 24000          # PCM16 both ways; the Hugging Face server resamples to 16 kHz itself
+    turn_detection: server_vad  # the server's voice activity detection ends the caller's turn
+    trailing_silence_ms: 1200
+    tools:                      # declared to the server in session.update (Realtime function format)
+      - name: book_slot
+        description: "Book a clinic appointment."
+        parameters:
+          type: object
+          properties:
+            date: {type: string}
+            patient_name: {type: string}
+            phone: {type: string}
+          required: [date, patient_name, phone]
+    tool_outputs:               # what Impulse answers when the agent calls a tool
+      book_slot: {"success": true, "slot": "Tuesday 10:30"}
+
+judge:
+  primary_model: "YOUR_PRIMARY_MODEL"
+  fast_model: "YOUR_FAST_MODEL"
+  primary_options:
+    api_base: "http://localhost:11434"
+  fast_options:
+    api_base: "http://localhost:11434"
+
+simulator:
+  model: "YOUR_SIMULATOR_MODEL"
+  persona_style: realistic
+  mode: cascade
+  options:
+    api_base: "http://localhost:11434"
+
+voice_config:
+  tts:
+    provider: local_hf
+    model: "YOUR_TTS_MODEL"     # a Hugging Face text-to-speech model id (the caller's voice)
+  stt:
+    provider: local_hf
+    model: "YOUR_STT_MODEL"     # a faster-whisper model id (transcribes the agent's audio)
+  timeout_s: 60
+
+scenarios:
+  - name: "realtime_clinic_booking"
+    language: en-US
+    domain: healthcare
+    direction: inbound
+    max_turns: 6
+    persona: "patient who wants the earliest slot on Tuesday, gives name and phone when asked"
+    opening_user_message: "Hello, I need a doctor's appointment on Tuesday."
+    expected_outcome: "appointment booked and confirmed back to the patient"
+    metrics: [UNIV-001, UNIV-019, VOICE-001, VOICE-029]

@@ -188,9 +188,34 @@ class HTTPConfig(BaseModel):
     _reject_boolean_timeout = field_validator("turn_timeout_s", mode="before")(_reject_boolean_seconds)
 
 
+# --- Realtime adapter (OpenAI Realtime protocol over WebSocket; Track B, Step 11) -------------------
+REALTIME_TURN_DETECTION = ("server_vad", "manual")
+REALTIME_SAMPLE_RATE_RANGE = (8000, 48000)
+
+
+class RealtimeConfig(BaseModel):
+    url: Optional[str] = None             # required when adapter is realtime; ws:// or wss://
+    model: Optional[str] = None           # added to the URL as ?model= when the URL has no model parameter
+    voice: Optional[str] = None           # session.audio.output.voice (None: the server's default)
+    api_key_env: Optional[str] = None     # NAME of an env var; its value is sent as "Authorization: Bearer <value>"
+    turn_timeout_s: Optional[float] = None   # None: voice_config.timeout_s, else 30 s
+    sample_rate: int = 24000              # PCM16 mono rate of both directions (OpenAI accepts 24000 only)
+    turn_detection: str = "server_vad"    # server_vad: the server ends the turn | manual: commit + response.create
+    chunk_ms: int = 20
+    realtime_pacing: bool = True
+    trailing_silence_ms: int = 800        # server_vad only: silence after the caller's audio so the VAD ends the turn
+    handshake_timeout_s: float = 10.0
+    send_instructions: bool = True        # send agent.system_prompt as session.instructions
+    tools: list[dict[str, Any]] = []      # Realtime function definitions sent in session.update
+    tool_outputs: dict[str, Any] = {}     # tool name -> the output Impulse returns when the agent calls it
+    max_tool_rounds: int = 5              # tool call -> output -> response.create rounds per turn
+
+    _reject_boolean_timeout = field_validator("turn_timeout_s", mode="before")(_reject_boolean_seconds)
+
+
 class AgentConfig(BaseModel):
     type: Literal["voice", "chat", "multimodal"] = "voice"
-    adapter: Literal["generic", "livekit", "pipecat", "custom", "http"] = "generic"
+    adapter: Literal["generic", "livekit", "pipecat", "custom", "http", "realtime"] = "generic"
     entrypoint: Optional[str] = None      # generic (module:function) and custom (module:Class); imported when the adapter is created
     system_prompt: Optional[str] = None   # file path; load_config stores it resolved (absolute)
     model: Optional[str] = None
@@ -199,6 +224,7 @@ class AgentConfig(BaseModel):
     pipecat: Optional[PipecatConfig] = None   # kept only when adapter is pipecat
     livekit: Optional[LiveKitConfig] = None   # kept only when adapter is livekit
     http: Optional[HTTPConfig] = None         # kept only when adapter is http
+    realtime: Optional[RealtimeConfig] = None  # kept only when adapter is realtime
 
     @field_validator("tools", mode="before")
     @classmethod
@@ -488,7 +514,7 @@ def load_config(path: str | os.PathLike[str]) -> ProjectConfig:
         agent = dict(agent)
         adapter = agent.get("adapter", "generic")
         # pipecat / livekit / http blocks are ignored unless that adapter is selected (SPEC.md section 8.2).
-        for block in ("pipecat", "livekit", "http"):
+        for block in ("pipecat", "livekit", "http", "realtime"):
             if adapter != block:
                 agent.pop(block, None)
         data["agent"] = agent
@@ -599,6 +625,39 @@ def _check_agent(cfg: ProjectConfig) -> None:
     # created (never imported by load_config).
     if agent.adapter == "custom" and not (agent.entrypoint or "").strip():
         raise ConfigError("agent.entrypoint", "required when agent.adapter is custom")
+
+    if agent.adapter == "realtime":
+        _check_realtime(agent.realtime)
+
+
+def _check_realtime(realtime: Optional[RealtimeConfig]) -> None:
+    """The ``agent.realtime`` rules (Track B, Step 11). Values are never echoed for URLs or keys."""
+    if realtime is None or not (realtime.url or "").strip():
+        raise ConfigError("agent.realtime.url", "required when agent.adapter is realtime")
+    realtime.url = realtime.url.strip()
+    if not realtime.url.startswith(("ws://", "wss://")):
+        raise ConfigError("agent.realtime.url", "must start with ws:// or wss://")
+    _check_turn_timeout(realtime.turn_timeout_s, "agent.realtime.turn_timeout_s")
+    low, high = REALTIME_SAMPLE_RATE_RANGE
+    if not low <= realtime.sample_rate <= high:
+        raise ConfigError("agent.realtime.sample_rate", f"sample_rate {realtime.sample_rate} is outside {low}..{high}")
+    if realtime.turn_detection not in REALTIME_TURN_DETECTION:
+        raise ConfigError(
+            "agent.realtime.turn_detection",
+            f"unknown turn_detection {realtime.turn_detection}. Use one of: {', '.join(REALTIME_TURN_DETECTION)}.",
+        )
+    if not 10 <= realtime.chunk_ms <= 1000:
+        raise ConfigError("agent.realtime.chunk_ms", f"chunk_ms {realtime.chunk_ms} is outside 10..1000")
+    if realtime.trailing_silence_ms < 0:
+        raise ConfigError("agent.realtime.trailing_silence_ms", "trailing_silence_ms must not be negative")
+    if not (realtime.handshake_timeout_s > 0 and math.isfinite(realtime.handshake_timeout_s)):
+        raise ConfigError("agent.realtime.handshake_timeout_s", "handshake_timeout_s must be a finite number above 0")
+    if realtime.max_tool_rounds < 1:
+        raise ConfigError("agent.realtime.max_tool_rounds", "max_tool_rounds must be at least 1")
+    for index, tool in enumerate(realtime.tools):
+        name = tool.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError(f"agent.realtime.tools[{index}].name", "every tool needs a name")
 
 
 def _check_voice_config(cfg: ProjectConfig) -> None:

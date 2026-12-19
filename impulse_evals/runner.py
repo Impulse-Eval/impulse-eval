@@ -340,6 +340,15 @@ def _config_redactor(config: ProjectConfig, toml: Optional[TomlConfig]) -> _Reda
         voice = config.voice_config
         names.extend([voice.tts.api_key_env, voice.stt.api_key_env])
         values.extend(url_credentials(voice.tts.base_url) + url_credentials(voice.stt.base_url))
+    # Track B: the Realtime adapter's bearer key and URL credentials.
+    if agent.realtime is not None:
+        key_env = (agent.realtime.api_key_env or "").strip()
+        if key_env:
+            names.append(key_env)
+            token = resolve_key(key_env, toml)
+            if token:
+                values.append(token.strip())
+        values.extend(url_credentials(agent.realtime.url))
     return _Redactor(
         toml=toml,
         names=tuple(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip())),
@@ -524,6 +533,10 @@ def default_adapter_factory(
         from impulse_evals.adapters.http_adapter import HTTPAdapter
 
         return HTTPAdapter(config, redact=redact)
+    if adapter == "realtime":   # Track B, Step 11: OpenAI Realtime protocol (HF speech-to-speech)
+        from impulse_evals.adapters.realtime_adapter import RealtimeAdapter
+
+        return RealtimeAdapter(config, redact=redact)
     module_name, class_name = _ADAPTER_CLASSES[adapter]
     module = importlib.import_module(module_name)
     adapter_class = getattr(module, class_name)
@@ -544,6 +557,8 @@ def agent_entrypoint(config: ProjectConfig) -> str:
         return strip_url_credentials(agent.livekit.url or "")
     if agent.adapter == "http" and agent.http is not None:
         return strip_url_credentials(agent.http.url or "")
+    if agent.adapter == "realtime" and agent.realtime is not None:
+        return strip_url_credentials(agent.realtime.url or "")
     return agent.entrypoint or ""
 
 
