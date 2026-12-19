@@ -62,6 +62,10 @@ def get_tts_provider(cfg: Any, *, toml: Optional[TomlConfig] = None) -> TTSProvi
         from impulse_evals.voice.litellm_voice import LiteLLMTTS
 
         return LiteLLMTTS(block, timeout_s=timeout_s, toml=toml)
+    if provider == "huggingface":   # Track B, Step 14
+        from impulse_evals.hf.voice import HuggingFaceTTS
+
+        return HuggingFaceTTS(block, timeout_s=timeout_s, toml=toml)
     raise ConfigError(
         "voice_config.tts.provider", f"unknown provider {provider}. Use one of: {', '.join(VOICE_PROVIDERS)}."
     )

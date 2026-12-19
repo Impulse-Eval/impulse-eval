@@ -51,6 +51,13 @@ local = ["faster-whisper", "transformers", "soundfile"]
 # declares Requires-Python <3.14; on 3.14 install it with --ignore-requires-python (see the docs).
 light = ['kokoro-onnx>=0.6.1,<0.7; python_version < "3.14"', "faster-whisper"]
 dev = ["pytest-asyncio", "ruff", "mypy"]
+# OpenAI Realtime-compatible adapter (agent.adapter: realtime). websockets is already a base dependency;
+# the extra pins the version whose asyncio client the adapter uses.
+realtime = ["websockets>=13"]
+# Local route of the Hugging Face voice provider: transformers pipelines for any Hub speech-to-text /
+# text-to-speech model. Overlaps [local] (which adds faster-whisper for the local_hf provider); torch is
+# the user's own install choice, as for [local].
+hf-local = ["transformers", "soundfile", "huggingface_hub"]
 
 [project.scripts]
 impulse = "impulse_evals.cli:app"

@@ -63,6 +63,10 @@ def get_stt_provider(cfg: Any, *, toml: Optional[TomlConfig] = None) -> STTProvi
         from impulse_evals.voice.litellm_voice import LiteLLMSTT
 
         return LiteLLMSTT(block, timeout_s=timeout_s, toml=toml)
+    if provider == "huggingface":   # Track B, Step 14
+        from impulse_evals.hf.voice import HuggingFaceSTT
+
+        return HuggingFaceSTT(block, timeout_s=timeout_s, toml=toml)
     raise ConfigError(
         "voice_config.stt.provider", f"unknown provider {provider}. Use one of: {', '.join(VOICE_PROVIDERS)}."
     )

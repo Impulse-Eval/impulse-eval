@@ -86,7 +86,7 @@ KNOWN_DOMAINS = (
     "telecom", "realestate", "travel", "legal", "general",
 )
 
-VOICE_PROVIDERS = ("local_hf", "local_light", "openai_compatible", "impulse_hosted", "litellm")
+VOICE_PROVIDERS = ("local_hf", "local_light", "openai_compatible", "impulse_hosted", "litellm", "huggingface")
 _PROVIDERS_NEEDING_BASE_URL = ("openai_compatible", "impulse_hosted")
 _PROVIDERS_NEEDING_MODEL = ("litellm",)
 
@@ -194,9 +194,34 @@ class HTTPConfig(BaseModel):
     _reject_boolean_timeout = field_validator("turn_timeout_s", mode="before")(_reject_boolean_seconds)
 
 
+# --- Realtime adapter (OpenAI Realtime protocol over WebSocket; Track B, Step 11) -------------------
+REALTIME_TURN_DETECTION = ("server_vad", "manual")
+REALTIME_SAMPLE_RATE_RANGE = (8000, 48000)
+
+
+class RealtimeConfig(BaseModel):
+    url: Optional[str] = None             # required when adapter is realtime; ws:// or wss://
+    model: Optional[str] = None           # added to the URL as ?model= when the URL has no model parameter
+    voice: Optional[str] = None           # session.audio.output.voice (None: the server's default)
+    api_key_env: Optional[str] = None     # NAME of an env var; its value is sent as "Authorization: Bearer <value>"
+    turn_timeout_s: Optional[float] = None   # None: voice_config.timeout_s, else 30 s
+    sample_rate: int = 24000              # PCM16 mono rate of both directions (OpenAI accepts 24000 only)
+    turn_detection: str = "server_vad"    # server_vad: the server ends the turn | manual: commit + response.create
+    chunk_ms: int = 20
+    realtime_pacing: bool = True
+    trailing_silence_ms: int = 800        # server_vad only: silence after the caller's audio so the VAD ends the turn
+    handshake_timeout_s: float = 10.0
+    send_instructions: bool = True        # send agent.system_prompt as session.instructions
+    tools: list[dict[str, Any]] = []      # Realtime function definitions sent in session.update
+    tool_outputs: dict[str, Any] = {}     # tool name -> the output Impulse returns when the agent calls it
+    max_tool_rounds: int = 5              # tool call -> output -> response.create rounds per turn
+
+    _reject_boolean_timeout = field_validator("turn_timeout_s", mode="before")(_reject_boolean_seconds)
+
+
 class AgentConfig(BaseModel):
     type: Literal["voice", "chat", "multimodal"] = "voice"
-    adapter: Literal["generic", "livekit", "pipecat", "custom", "http"] = "generic"
+    adapter: Literal["generic", "livekit", "pipecat", "custom", "http", "realtime"] = "generic"
     entrypoint: Optional[str] = None      # generic (module:function) and custom (module:Class); imported when the adapter is created
     system_prompt: Optional[str] = None   # file path; load_config stores it resolved (absolute)
     model: Optional[str] = None
@@ -205,6 +230,7 @@ class AgentConfig(BaseModel):
     pipecat: Optional[PipecatConfig] = None   # kept only when adapter is pipecat
     livekit: Optional[LiveKitConfig] = None   # kept only when adapter is livekit
     http: Optional[HTTPConfig] = None         # kept only when adapter is http
+    realtime: Optional[RealtimeConfig] = None  # kept only when adapter is realtime
 
     @field_validator("tools", mode="before")
     @classmethod
@@ -237,6 +263,10 @@ class TTSConfig(BaseModel):
     device: str = "auto"
     base_url: Optional[str] = None
     api_key_env: Optional[str] = None
+    # provider: huggingface only (Track B, Step 14)
+    route: str = "auto"                   # auto | providers | endpoint | local
+    hf_provider: str = "auto"             # the Inference Provider when route is providers (auto: from the Hub)
+    endpoint_url: Optional[str] = None    # a dedicated Inference Endpoint URL
 
 
 class STTConfig(BaseModel):
@@ -247,6 +277,10 @@ class STTConfig(BaseModel):
     compute_type: str = "auto"
     base_url: Optional[str] = None
     api_key_env: Optional[str] = None
+    # provider: huggingface only (Track B, Step 14)
+    route: str = "auto"                   # auto | providers | endpoint | local
+    hf_provider: str = "auto"             # the Inference Provider when route is providers (auto: from the Hub)
+    endpoint_url: Optional[str] = None    # a dedicated Inference Endpoint URL
 
 
 class VoiceConfig(BaseModel):
@@ -496,7 +530,7 @@ def load_config(path: str | os.PathLike[str]) -> ProjectConfig:
         agent = dict(agent)
         adapter = agent.get("adapter", "generic")
         # pipecat / livekit / http blocks are ignored unless that adapter is selected (SPEC.md section 8.2).
-        for block in ("pipecat", "livekit", "http"):
+        for block in ("pipecat", "livekit", "http", "realtime"):
             if adapter != block:
                 agent.pop(block, None)
         data["agent"] = agent
@@ -611,6 +645,39 @@ def _check_agent(cfg: ProjectConfig) -> None:
     if agent.adapter == "custom" and not (agent.entrypoint or "").strip():
         raise ConfigError("agent.entrypoint", "required when agent.adapter is custom")
 
+    if agent.adapter == "realtime":
+        _check_realtime(agent.realtime)
+
+
+def _check_realtime(realtime: Optional[RealtimeConfig]) -> None:
+    """The ``agent.realtime`` rules (Track B, Step 11). Values are never echoed for URLs or keys."""
+    if realtime is None or not (realtime.url or "").strip():
+        raise ConfigError("agent.realtime.url", "required when agent.adapter is realtime")
+    realtime.url = realtime.url.strip()
+    if not realtime.url.startswith(("ws://", "wss://")):
+        raise ConfigError("agent.realtime.url", "must start with ws:// or wss://")
+    _check_turn_timeout(realtime.turn_timeout_s, "agent.realtime.turn_timeout_s")
+    low, high = REALTIME_SAMPLE_RATE_RANGE
+    if not low <= realtime.sample_rate <= high:
+        raise ConfigError("agent.realtime.sample_rate", f"sample_rate {realtime.sample_rate} is outside {low}..{high}")
+    if realtime.turn_detection not in REALTIME_TURN_DETECTION:
+        raise ConfigError(
+            "agent.realtime.turn_detection",
+            f"unknown turn_detection {realtime.turn_detection}. Use one of: {', '.join(REALTIME_TURN_DETECTION)}.",
+        )
+    if not 10 <= realtime.chunk_ms <= 1000:
+        raise ConfigError("agent.realtime.chunk_ms", f"chunk_ms {realtime.chunk_ms} is outside 10..1000")
+    if realtime.trailing_silence_ms < 0:
+        raise ConfigError("agent.realtime.trailing_silence_ms", "trailing_silence_ms must not be negative")
+    if not (realtime.handshake_timeout_s > 0 and math.isfinite(realtime.handshake_timeout_s)):
+        raise ConfigError("agent.realtime.handshake_timeout_s", "handshake_timeout_s must be a finite number above 0")
+    if realtime.max_tool_rounds < 1:
+        raise ConfigError("agent.realtime.max_tool_rounds", "max_tool_rounds must be at least 1")
+    for index, tool in enumerate(realtime.tools):
+        name = tool.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError(f"agent.realtime.tools[{index}].name", "every tool needs a name")
+
 
 def _check_voice_config(cfg: ProjectConfig) -> None:
     voice = cfg.voice_config
@@ -627,6 +694,8 @@ def _check_voice_config(cfg: ProjectConfig) -> None:
             raise ConfigError(f"voice_config.{side}.base_url", f"required when provider is {sub.provider}")
         if sub.provider in _PROVIDERS_NEEDING_MODEL and not (sub.model or "").strip():
             raise ConfigError(f"voice_config.{side}.model", f"required when provider is {sub.provider}")
+        if sub.provider == "huggingface":   # Track B, Step 14
+            _check_huggingface_voice(sub, side)
     # local_light TTS: voice_config.tts.model is a folder holding the Kokoro files; a relative folder
     # is relative to the config file's folder, so it is resolved here (FIXES-ROUND-3-SPEC.md B1).
     tts = voice.tts
@@ -636,6 +705,29 @@ def _check_voice_config(cfg: ProjectConfig) -> None:
             tts.model = str((cfg.config_dir / folder).resolve())
     if voice.noise is not None:
         _check_noise(voice.noise, "voice_config.noise", cfg.config_dir)
+
+
+HF_VOICE_ROUTES = ("auto", "providers", "endpoint", "local")
+
+
+def _check_huggingface_voice(sub: Any, side: str) -> None:
+    """``provider: huggingface`` rules (Track B, Step 14): a known ``route``; ``endpoint_url`` is http(s)
+    and required for ``route: endpoint``; a model id is required unless the route is an endpoint."""
+    field = f"voice_config.{side}"
+    sub.route = (sub.route or "auto").strip()
+    if sub.route not in HF_VOICE_ROUTES:
+        raise ConfigError(f"{field}.route", f"unknown route {sub.route}. Use one of: {', '.join(HF_VOICE_ROUTES)}.")
+    sub.hf_provider = (sub.hf_provider or "auto").strip() or "auto"
+    if sub.endpoint_url is not None and not sub.endpoint_url.strip():
+        sub.endpoint_url = None
+    if sub.endpoint_url is not None:
+        sub.endpoint_url = sub.endpoint_url.strip()
+        if not sub.endpoint_url.startswith(("http://", "https://")):
+            raise ConfigError(f"{field}.endpoint_url", "must start with http:// or https://")
+    if sub.route == "endpoint" and sub.endpoint_url is None:
+        raise ConfigError(f"{field}.endpoint_url", "required when route is endpoint")
+    if sub.route != "endpoint" and not (sub.model or "").strip():
+        raise ConfigError(f"{field}.model", "required when provider is huggingface (a Hugging Face model id)")
 
 
 def _check_noise(noise: NoiseSettings, field: str, config_dir: Path) -> None:
@@ -986,6 +1078,9 @@ PROVIDER_KEY_NAMES: dict[str, Optional[str]] = {
     "lambda_ai": "LAMBDA_API_KEY",
     "snowflake": "SNOWFLAKE_JWT",
     "oci": None,                        # OCI_USER / OCI_FINGERPRINT / OCI_TENANCY / OCI_KEY signing
+    # Track B, Step 13: LiteLLM's Hugging Face chat path reads HF_TOKEN first (then HUGGINGFACE_API_KEY,
+    # which its table names); HF_TOKEN is the variable Hugging Face documents. api_key_env overrides it.
+    "huggingface": "HF_TOKEN",
 }
 # Fallback for LiteLLM's PROVIDERS_THAT_AUTHENTICATE_ON_PROVIDER_INFO (litellm.constants): resolving
 # these providers through LiteLLM runs an OAuth device-code login.
@@ -1132,6 +1227,10 @@ def api_key_for_role(cfg: ProjectConfig, role: str, toml: Optional[TomlConfig] =
     if env_name:
         return require_key(env_name, toml)
     name = key_name_for_model(model, _MODEL_FIELDS[role], role_custom_llm_provider(options))
+    # Track B, Step 13: a Hugging Face model reads HF_TOKEN, or HUGGINGFACE_API_KEY when only that is set
+    # (the two variables LiteLLM's Hugging Face chat path reads, in that order).
+    if name == "HF_TOKEN" and resolve_key(name, toml) is None and resolve_key("HUGGINGFACE_API_KEY", toml):
+        name = "HUGGINGFACE_API_KEY"
     return require_key(name, toml) if name is not None else None
 
 

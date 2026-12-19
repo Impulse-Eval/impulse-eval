@@ -742,7 +742,7 @@ def run_command(
     _print_run_summary(result, written, dry_run=dry_run, already_printed=[runner.PIPECAT_CONCURRENCY_MESSAGE])
     _finish_run(
         result, found, plan, cfg, config, run_dir, written,
-        dry_run=dry_run, level=fail_on_value, junit_xml=junit_xml, min_pass_rate=min_pass_rate,
+        dry_run=dry_run, level=fail_on_value, junit_xml=junit_xml, min_pass_rate=min_pass_rate, toml=toml,
     )
 
 
@@ -772,6 +772,7 @@ def _finish_run(
     level: str,
     junit_xml: Optional[Path],
     min_pass_rate: Optional[float],
+    toml: Optional[TomlConfig] = None,
 ) -> None:
     """``--repeat`` summary and ``repeat.json``, ``--junit-xml``, and the exit code: 1 when a scenario
     failed at the ``--fail-on`` level (below ``--pass-rate`` with repeats), else 3 when a scenario
@@ -814,6 +815,11 @@ def _finish_run(
         _write_or_exit(lambda: write_junit(junit_xml, data), junit_xml)
         _echo(f"Wrote {junit_xml}")
     if dry_run:
+        from impulse_evals.hf.report import dry_run_lines   # Track B, Step 14: hosted HF calls per role
+
+        # plan.config: the scenarios a real run would run (dataset scenarios and --repeat copies included).
+        for line in dry_run_lines(plan.config, toml):
+            _echo(_redact(line))
         _echo("Dry run: --fail-on is not applied.")
         return
     for line in gate.gate_lines(found, level, code):
@@ -1335,7 +1341,9 @@ async def _voice_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
     audio: Optional[bytes] = None
     try:
         tts = get_tts_provider(voice, toml=toml)
-        if voice.tts.provider == "local_hf":
+        if voice.tts.provider == "huggingface":   # Track B: no paid call, no download; see the HF rows
+            rows.append(_Row("INFO", "voice TTS", "huggingface: model, route and token are checked in the HF rows"))
+        elif voice.tts.provider == "local_hf":
             model = tts.model_for(language)
             rows.append(_Row("PASS", "voice TTS", f"local_hf: 'local' extra installed; model {model} loads on the first run"))
         elif voice.tts.provider == "local_light":
@@ -1351,7 +1359,9 @@ async def _voice_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
         rows.append(_Row("FAIL", "voice TTS", _exception_text(exc)))
     try:
         stt = get_stt_provider(voice, toml=toml)
-        if voice.stt.provider == "local_hf":
+        if voice.stt.provider == "huggingface":   # Track B: no paid call, no download; see the HF rows
+            rows.append(_Row("INFO", "voice STT", "huggingface: model, route and token are checked in the HF rows"))
+        elif voice.stt.provider == "local_hf":
             model = stt.model_id()
             rows.append(_Row("PASS", "voice STT", f"local_hf: 'local' extra installed; model {model} loads on the first run"))
         elif voice.stt.provider == "local_light":
@@ -1464,6 +1474,12 @@ async def _agent_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
         return _custom_rows(cfg)
     if cfg.agent.adapter == "http":
         return await _http_rows(cfg, toml)
+    if cfg.agent.adapter == "realtime":   # Track B, Step 11
+        from impulse_evals.adapters import realtime_adapter
+
+        rows = [_Row(*row) for row in await realtime_adapter.doctor_rows(cfg, redact=_redact)]
+        name = ((cfg.agent.realtime.api_key_env if cfg.agent.realtime else None) or "").strip()
+        return rows + ([_key_row("Realtime server key", name, toml)] if name else [])
     return await _generic_rows(cfg)
 
 
@@ -1508,6 +1524,9 @@ def doctor_command(
         rows.extend(asyncio.run(_agent_rows(cfg, toml)))
         rows.extend(asyncio.run(_voice_rows(cfg, toml)))
         rows.extend(_noise_rows(cfg))
+        from impulse_evals.hf.doctor import hf_doctor_rows   # Track B, Steps 13-14
+
+        rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in hf_doctor_rows(cfg, toml))
 
     _echo("impulse doctor")
     _print_rows(rows)
@@ -2174,6 +2193,21 @@ _cli_datasets.register(app)
 from impulse_evals import cli_scenario_packs as _cli_scenario_packs  # noqa: E402
 
 _cli_scenario_packs.register(app)
+
+# ------------------------------------------------------------------------------------------------
+# impulse models (Track B, Step 14): model discovery; `impulse models hf --task llm|stt|tts`
+# ------------------------------------------------------------------------------------------------
+
+from impulse_evals.hf.models_cli import hf_models_command  # noqa: E402 - light: typer, httpx, config
+
+models_app = typer.Typer(
+    name="models",
+    help="Find models for each role (Hugging Face Hub).",
+    no_args_is_help=True,
+    add_completion=False,
+)
+models_app.command("hf")(_guarded(hf_models_command))
+app.add_typer(models_app, name="models")
 
 if __name__ == "__main__":
     app()
