@@ -1034,6 +1034,9 @@ PROVIDER_KEY_NAMES: dict[str, Optional[str]] = {
     "lambda_ai": "LAMBDA_API_KEY",
     "snowflake": "SNOWFLAKE_JWT",
     "oci": None,                        # OCI_USER / OCI_FINGERPRINT / OCI_TENANCY / OCI_KEY signing
+    # Track B, Step 13: LiteLLM's Hugging Face chat path reads HF_TOKEN first (then HUGGINGFACE_API_KEY,
+    # which its table names); HF_TOKEN is the variable Hugging Face documents. api_key_env overrides it.
+    "huggingface": "HF_TOKEN",
 }
 # Fallback for LiteLLM's PROVIDERS_THAT_AUTHENTICATE_ON_PROVIDER_INFO (litellm.constants): resolving
 # these providers through LiteLLM runs an OAuth device-code login.

@@ -84,6 +84,7 @@ Set `url: "wss://api.openai.com/v1/realtime"`, `model:` to a Realtime model name
 
 ## Next steps
 
+- [Hugging Face models](hugging-face.md): Hugging Face models as the judge, the simulator and the caller's voice.
 - [Voice testing](voice-testing.md): the voice pipeline and its metrics.
 - [Adapters](adapters.md): the other ways to connect an agent.
 - [Troubleshooting](troubleshooting.md).

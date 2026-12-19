@@ -18,6 +18,13 @@ Under `## Unreleased` in `docs/changelog.md`:
   New extra `impulse-evals[realtime]`. See docs/realtime-adapter.md.
 - `examples/realtime_hf/config.yaml`: the Hugging Face pipeline with a local judge and simulator
   (untested end to end).
+- Hugging Face models as judge and simulator through LiteLLM (`huggingface/<provider>/<org>/<model>`,
+  dedicated endpoints with `huggingface/tgi` + `api_base`, or the router at
+  `https://router.huggingface.co/v1`). Bring your own token: `HF_TOKEN`. See docs/hugging-face.md.
+
+### Fixed
+- A `huggingface/...` judge or simulator required `HUGGINGFACE_API_KEY`, although LiteLLM and Hugging Face
+  use `HF_TOKEN`; Impulse now asks for `HF_TOKEN` (override with the role's `api_key_env`), and redacts it.
 ```
 
 ## ROADMAP
@@ -28,6 +35,13 @@ Under `## Unreleased` in `docs/changelog.md`:
   unchanged, TODO in `impulse_evals/adapters/realtime_adapter.py`).
 
 ## README
+
+In the models / "bring your own key" paragraph:
+
+```markdown
+Hugging Face models work too (judge, simulator, and the caller's voice), with your own `HF_TOKEN`:
+see [docs/hugging-face.md](docs/hugging-face.md).
+```
 
 In the adapters / "Works with" list:
 
@@ -43,6 +57,7 @@ Add to the navigation of `docs/index.md` (and the `<!-- docs-nav -->` footer if 
 
 ```markdown
 - [Realtime adapter](realtime-adapter.md): OpenAI Realtime protocol agents, including Hugging Face speech-to-speech.
+- [Hugging Face models](hugging-face.md): Hugging Face models for every role (judge, simulator, caller voice, transcription).
 ```
 
 One-line pointer for `docs/adapters.md` (in its list of adapters):
@@ -77,6 +92,13 @@ Add to `docs/configuration.md` under `agent`:
   to result), `max_tool_rounds` (default 5, at least 1). Full table: docs/realtime-adapter.md.
 ```
 
+In `docs/configuration.md`, keys section (Step 13):
+
+```markdown
+- A `huggingface/...` model string (judge or simulator) reads its key from `HF_TOKEN` (environment, then
+  `[keys]` in `.impulse/config.toml`). Set the role's `api_key_env` to use another variable.
+```
+
 ## metrics
 
 No metric changes.
@@ -89,6 +111,13 @@ Yes, with `agent.adapter: realtime` pointed at `ws://localhost:8765/v1/realtime`
 The pipeline is the agent under test; its language model is your choice. See docs/realtime-adapter.md.
 ```
 
+```markdown
+### Can I use Hugging Face models as the judge?
+Yes: `huggingface/<provider>/<org>/<model>` through LiteLLM, with your own `HF_TOKEN`. Small or local
+judges are weaker and can give false passes or failures; use a strong judge for release gates and
+calibrate a small one first. See docs/hugging-face.md.
+```
+
 ## SKILL.md
 
 Add to the adapter list:
@@ -99,10 +128,28 @@ Add to the adapter list:
   for the Hugging Face server. Tool results come from `agent.realtime.tool_outputs`.
 ```
 
+Hugging Face (Step 13):
+
+```markdown
+- Hugging Face judge / simulator: `huggingface/<provider>/<org>/<model>` (LiteLLM), key `HF_TOKEN`.
+  Never invent a token; ask the user to set `HF_TOKEN`. Recommend a strong judge for release gates.
+```
+
 ## Needs from other tracks
 
 - None for Step 11.
 
 ## Questions for the user
 
-- None yet.
+- The lead's brief says the judge "already treats transcripts as STT output". It does not say so in
+  its prompt: `judge/prompts.py` (marked "copied word for word from the spec; do not edit") shows the
+  transcript without saying the agent's words in voice mode may be speech-to-text output. Track B did
+  not change the judge prompt (it would change calibrated behaviour). Proposal, for a maintainer
+  decision: an additive note, like `TOOL_CALL_NOTE`, added only in voice runs: "In voice runs the AGENT
+  lines may be speech-to-text output: a misheard word is not an agent error unless the meaning
+  changed." Until then, the docs recommend a strong STT model for release gates and point at the
+  VOICE-011 round-trip check.
+- `PROVIDER_KEY_NAMES["huggingface"] = "HF_TOKEN"` changes the key Impulse asks for with a
+  `huggingface/...` model from `HUGGINGFACE_API_KEY` (LiteLLM's table) to `HF_TOKEN` (what LiteLLM's
+  chat path reads first and Hugging Face documents). A user who set only `HUGGINGFACE_API_KEY` now needs
+  `api_key_env: HUGGINGFACE_API_KEY`. Keep this, or accept either variable?
