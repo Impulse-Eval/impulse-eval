@@ -218,6 +218,8 @@ To look at a run's own report (players, timeline, failed checks), see [Reading t
 
 ### From pytest
 
+The pytest plugin gives tests an `impulse` fixture (`impulse.check("config.yaml", scenario="...")` gates like `impulse run --fail-on`) and can collect scenarios as test items; see [CI and pytest](ci-and-pytest.md#pytest-plugin). The helpers below still work without it.
+
 To run Impulse inside your own test suite, use the pytest helpers in `impulse_evals.testing`:
 
 ```python

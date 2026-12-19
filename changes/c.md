@@ -12,6 +12,7 @@ For `docs/changelog.md`, under "Unreleased":
 - `impulse run --junit-xml PATH`: a JUnit XML file with one test case per scenario. A judged problem at or above `--fail-on` is a `<failure>` naming the rule and the turn; a scenario with no verdict is an `<error>`; a dry run marks scenarios `<skipped>`. Texts are key-redacted; no transcript text is written. See [CI and pytest](ci-and-pytest.md#junit-xml).
 
 - `impulse run --repeat N`: every scenario runs N times in one run folder (`name #1` ... `name #N`); the console, `repeat.json`, the JUnit file and a run warning per flaky scenario show the pass rate per scenario and flag **flaky** scenarios (at least one repeat passed and one failed). `--pass-rate R` (0-1, default 1) is the pass rate each scenario needs at the `--fail-on` level; the existing levels keep their exact meaning. Repeats with no verdict are never counted as passes or fails: when they could decide the threshold, the scenario has no verdict (exit 3). See [CI and pytest](ci-and-pytest.md#repeat-runs-and-flaky-scenarios).
+- A pytest plugin (entry point `pytest11`, name `impulse`): the `impulse` fixture (`impulse.run`, `impulse.check`, `impulse.assert_passed`) gates like `impulse run --fail-on`; a scenario with no verdict raises `ImpulseInconclusive` (or skips with `impulse_inconclusive = skip`), never a pass and never an `AssertionError`. `pytest --impulse-scenarios evals/config.yaml` collects one test item per scenario (the config runs once). Loading the plugin imports only pytest and the standard library; `-p no:impulse` disables it. See [CI and pytest](ci-and-pytest.md#pytest-plugin).
 
 ### Changed
 
@@ -26,7 +27,11 @@ For `docs/changelog.md`, under "Unreleased":
 
 ## README
 
-(filled in by the later steps of this track)
+Suggested addition to the README feature list (QA / CI part):
+
+```markdown
+- **CI-ready.** `impulse run --junit-xml` for any CI test tab, documented exit codes (0 pass, 1 failure, 2 setup error, 3 no verdict), `--repeat N --pass-rate 0.8` for flaky agents, a pytest plugin (`def test_refund(impulse): impulse.check("evals/config.yaml", scenario="refund")`), and a GitHub Action. See [CI and pytest](docs/ci-and-pytest.md).
+```
 
 ## docs index
 
@@ -69,7 +74,11 @@ In the exit-code section of `impulse run` (and the `#--fail-on` section), add:
 
 ## configuration
 
-No configuration keys were added or changed by this track.
+No `config.yaml` or `config.toml` keys were added or changed by this track. The pytest plugin reads pytest ini options (`impulse_config`, `impulse_fail_on`, `impulse_scenarios`, `impulse_inconclusive`); they are documented in `docs/ci-and-pytest.md#pytest-plugin`. If the configuration page has a "Other files" section, add one line:
+
+```markdown
+- pytest ini options of the Impulse pytest plugin (`impulse_config`, `impulse_fail_on`, `impulse_scenarios`, `impulse_inconclusive`): see [CI and pytest](ci-and-pytest.md#pytest-plugin).
+```
 
 ## metrics
 
@@ -91,6 +100,7 @@ Add to the "reading results" / exit-code part of `skills/impulse-evals/SKILL.md`
 - `impulse run` exit codes: 0 pass; 1 a judged problem at or above `--fail-on`; 2 setup/config error (nothing judged); 3 incomplete: a scenario got no verdict (agent unreachable, provider outage, unusable judge answer) and nothing judged failed. Never report exit 3 as "the agent failed": read the `scenario error:` lines and re-run.
 - `--junit-xml PATH` writes one JUnit test case per scenario (failure = judged problem with rule and turn; error = no verdict; skipped = dry run).
 - Flaky results: `impulse run CONFIG --repeat 3` (one run folder; `repeat.json` has the pass rate per scenario and a `flaky` flag). Gate with `--pass-rate 0.67` to tolerate one failure in three. Suggest `--dry-run --repeat N` first: N repeats cost N times the model calls.
+- pytest: the `impulse` fixture is available in every test once impulse-evals is installed: `impulse.check("evals/config.yaml", scenario="name")` (fails on a judged problem at `--fail-on high`; raises `ImpulseInconclusive` when there is no verdict). `pytest --impulse-scenarios evals/config.yaml` runs every scenario as a test item.
 ```
 
 ## Needs from other tracks

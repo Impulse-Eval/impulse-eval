@@ -15,6 +15,7 @@ impulse run evals/config.yaml --junit-xml reports/impulse.xml       # one JUnit 
 - Exit code 3: incomplete. Nothing failed at the `--fail-on` level, but a scenario got no verdict: the agent was unreachable or crashed, a model provider failed, or the judge gave no usable answer.
 - In the JUnit file a judged problem is a `<failure>` naming the rule and the turn, a scenario with no verdict is an `<error>`, and a dry run marks scenarios `<skipped>`.
 - `impulse run evals/config.yaml --repeat 5 --pass-rate 0.8` runs every scenario 5 times, prints each scenario's pass rate, flags flaky ones, and fails a scenario that passed fewer than 4 of 5.
+- In pytest, write `def test_refund_flow(impulse): impulse.check("evals/config.yaml", scenario="refund_flow")`, or collect every scenario as a test item with `pytest --impulse-scenarios evals/config.yaml`.
 
 ## Details
 
@@ -101,6 +102,44 @@ Flaky scenarios: 1
 - Cost: N repeats cost N times the model calls. Try `--dry-run --repeat N` first; a dry run makes no model calls.
 - A scenario with a fixed `seed` gets the same seed on every repeat, which makes the simulated caller less varied.
 - `impulse compare` matches scenarios by name, so compare repeat runs with repeat runs of the same N.
+
+### pytest plugin
+
+Installing impulse-evals also installs a small pytest plugin (entry point `pytest11`, name `impulse`). It gives tests an `impulse` fixture:
+
+```python
+def test_refund_flow(impulse):
+    impulse.check("evals/config.yaml", scenario="refund_flow")
+
+
+def test_whole_suite_at_critical(impulse):
+    run = impulse.run("evals/config.yaml")
+    impulse.assert_passed(run, fail_on="critical")
+```
+
+- `impulse.run(config=None, scenario=None)` runs the config (or one scenario of it) like `impulse run`, writes `.impulse/runs/<run_id>/`, and returns the `RunResult`. It never gates.
+- `impulse.check(config=None, scenario=None, fail_on=None)` runs, then gates like `impulse run --fail-on`. A judged problem at the level raises `AssertionError`, with one line per problem naming the rule and the turn.
+- A scenario with no verdict (a scenario error, a provider outage, an unusable judge answer) raises `ImpulseInconclusive`. That is not an `AssertionError`, because nothing was judged, but the test does not pass either. To skip such tests instead, set `impulse_inconclusive = skip` in the pytest ini file.
+- `impulse.assert_passed(run, fail_on=None)` applies the same gate to a run you already have. `impulse.assert_no_critical(run)` is the older `--fail-on critical` helper from `impulse_evals.testing`.
+- Every run's ID is added to the test's `user_properties` as `impulse_run_id`, so pytest's own `--junitxml` file names the run folder.
+
+Settings (command-line flag first, then the ini file):
+
+| setting | flag | ini option | default |
+|---|---|---|---|
+| default config for `impulse.run()` and `impulse.check()` | `--impulse-config PATH` (relative to the current folder) | `impulse_config` (relative to the rootdir) | none: pass the config |
+| gate level | `--impulse-fail-on critical\|high\|any` | `impulse_fail_on` | `high` |
+| scenarios as test items | `--impulse-scenarios PATH` (repeatable) | `impulse_scenarios` (one path per line) | none |
+| a scenario with no verdict | | `impulse_inconclusive = error\|skip` | `error` |
+
+Scenarios as test items: `pytest --impulse-scenarios evals/config.yaml` collects one item per scenario, named `evals/config.yaml::<scenario name>`, even when the file is outside `testpaths`. The config runs once, on the first item, and each item reports its own scenario's outcome. A config error is a collection error that names the field. Select scenarios with `-k` as usual.
+
+What the plugin does not change:
+
+- Loading the plugin imports only pytest and the standard library. Impulse itself and LiteLLM load only when a test uses the fixture or a collected scenario runs.
+- A session that uses neither the fixture nor `--impulse-scenarios` behaves as without the plugin.
+- `-p no:impulse` disables it.
+- The models, keys and `.impulse/config.toml` are found as for `impulse run`. Tests run in the current folder, so `.impulse/runs/` is written there.
 
 ## Next steps
 
