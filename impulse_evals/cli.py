@@ -672,8 +672,22 @@ def run_command(
             "--junit-xml", help="Also write JUnit XML (one test case per scenario) to this file.", show_default=False
         ),
     ] = None,
+    repeat: Annotated[
+        int,
+        typer.Option("--repeat", min=1, help="Run every scenario N times; report the pass rate per scenario and flag flaky ones."),
+    ] = 1,
+    min_pass_rate: Annotated[
+        Optional[float],
+        typer.Option(
+            "--pass-rate",
+            help="Pass rate (0-1) each scenario needs across its repeats at the --fail-on level (default 1: every repeat).",
+            show_default=False,
+        ),
+    ] = None,
 ) -> None:
     """Run the scenarios of CONFIG and write .impulse/runs/<run_id>/."""
+    if min_pass_rate is not None and not 0.0 <= min_pass_rate <= 1.0:   # NaN fails this too
+        _fail(f"--pass-rate must be between 0 and 1, not {min_pass_rate}")
     # config.toml first: its [keys] must be known before any config.yaml error is printed.
     toml = _load_toml_or_exit()
     cfg = _load_config_or_exit(config)
@@ -691,8 +705,11 @@ def run_command(
     show_notice = not dry_run and _privacy_notice_due()
     if show_notice:   # before the runner sends anything
         _echo(PRIVACY_NOTICE)
+    from impulse_evals.repeat import plan_repeats   # --repeat N: every scenario N times (repeat.py)
+
+    plan = plan_repeats(cfg, repeat)
     try:
-        result = asyncio.run(runner.run(cfg, dry_run=dry_run, concurrency=concurrency))
+        result = asyncio.run(runner.run(plan.config, dry_run=dry_run, concurrency=concurrency))
     except ConfigError as exc:
         _fail(_config_error_text(exc))
     except Exception as exc:  # noqa: BLE001 - an infrastructure error that ended the whole run: exit 3
@@ -704,14 +721,31 @@ def run_command(
     if show_notice:
         _write_privacy_marker()
 
+    found = _scenario_verdicts(result, plan, level=fail_on_value, min_pass_rate=min_pass_rate)
     run_dir, written = _write_run_outputs(result, reporter_value, embed_audio)
     # The runner already printed the Pipecat concurrency message (and the inject_events notes).
     _print_run_summary(result, written, dry_run=dry_run, already_printed=[runner.PIPECAT_CONCURRENCY_MESSAGE])
-    _finish_run(result, cfg, config, run_dir, written, dry_run=dry_run, level=fail_on_value, junit_xml=junit_xml)
+    _finish_run(
+        result, found, plan, cfg, config, run_dir, written,
+        dry_run=dry_run, level=fail_on_value, junit_xml=junit_xml, min_pass_rate=min_pass_rate,
+    )
+
+
+def _scenario_verdicts(result: RunResult, plan: Any, *, level: str, min_pass_rate: Optional[float]) -> list[Any]:
+    """The verdict per scenario (``gate.verdicts``, repeats grouped by ``repeat.py``). With
+    ``--repeat``, each flaky scenario also becomes a run warning (shown in run.json and report.html)."""
+    from impulse_evals.repeat import flaky_warnings, repeat_verdicts
+
+    found = repeat_verdicts(plan, result, level, min_pass_rate)
+    if plan.repeat > 1:
+        result.warnings.extend(w for w in flaky_warnings(found, level) if w not in result.warnings)
+    return found
 
 
 def _finish_run(
     result: RunResult,
+    found: list[Any],
+    plan: Any,
     cfg: ProjectConfig,
     config_path: Path,
     run_dir: Path,
@@ -720,14 +754,26 @@ def _finish_run(
     dry_run: bool,
     level: str,
     junit_xml: Optional[Path],
+    min_pass_rate: Optional[float],
 ) -> None:
-    """The verdict per scenario (``gate``), ``--junit-xml``, and the exit code: 1 when a scenario
-    failed at the ``--fail-on`` level, else 3 when a scenario got no verdict (error, provider outage,
-    unusable judge output), else 0. A dry run always exits 0 (``--fail-on`` is not applied)."""
+    """``--repeat`` summary and ``repeat.json``, ``--junit-xml``, and the exit code: 1 when a scenario
+    failed at the ``--fail-on`` level (below ``--pass-rate`` with repeats), else 3 when a scenario
+    got no verdict (error, provider outage, unusable judge output), else 0. A dry run always exits 0
+    (``--fail-on`` is not applied)."""
     from impulse_evals import gate
 
-    found = gate.verdicts(gate.single_run_groups(result), level)
     code = gate.EXIT_PASSED if dry_run else gate.exit_code(found)
+    if plan.repeat > 1:
+        from impulse_evals.repeat import REPEAT_FILE, repeat_document, summary_lines
+        from impulse_evals.reporter import write_bytes_atomic
+
+        for line in summary_lines(found, repeat=plan.repeat, level=level, min_pass_rate=min_pass_rate):
+            _echo(_redact(line))
+        document = repeat_document(found, run_id=result.run_id, repeat=plan.repeat, level=level, min_pass_rate=min_pass_rate)
+        text = _redact(json.dumps(document, indent=2, ensure_ascii=False)) + "\n"
+        target = run_dir / REPEAT_FILE
+        _write_or_exit(lambda: write_bytes_atomic(target, text.encode("utf-8")), target)
+        _echo(f"Wrote {target}")
     if junit_xml is not None:
         from impulse_evals.junit import render_junit, write_junit
         from impulse_evals.reporter import sanitize_name
@@ -738,6 +784,8 @@ def _finish_run(
             found,
             level=level,
             dry_run=dry_run,
+            min_pass_rate=min_pass_rate,
+            repeat=plan.repeat,
             exit_code=code,
             classname=f"impulse.{sanitize_name(config_path.stem) or 'config'}",
             scenarios={scenario.name: scenario for scenario in cfg.scenarios},

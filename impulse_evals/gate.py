@@ -329,7 +329,7 @@ def describe_verdict(verdict: ScenarioVerdict, level: str) -> str:
         counts += f", {verdict.inconclusive} inconclusive"
     if verdict.diverged:
         counts += f", {verdict.diverged} diverged"
-    target = f"--min-pass-rate {verdict.min_pass_rate:g}"
+    target = f"--pass-rate {verdict.min_pass_rate:g}"
     example = verdict.first(FAIL if verdict.outcome == FAIL else INCONCLUSIVE)
     detail = f"; first: {example.summary}" if example is not None and example.summary else ""
     if verdict.outcome == FAIL:

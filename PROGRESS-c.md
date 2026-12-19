@@ -10,8 +10,10 @@ Worktree `C:\Users\HP\Desktop\impulse-wt-c`, branch `feat/qa-ci`.
   `docs/ci-integration.md` updated; existing exit-code tests updated (1 -> 3 for scenario errors);
   `changes/c.md`. Full suite 3.12 green after the fix of two adapter matrices.
 
+- Step 21: `impulse_evals/repeat.py` (`--repeat N`, grouping, `repeat.json`, flaky warnings), `--pass-rate`
+  (threshold in `gate.verdicts`), docs section, `tests/test_repeat_runs.py`. Full suite 3.12: 4655 passed, 15 skipped.
+
 ## Next
-- Step 21: `--repeat N`, `--min-pass-rate` (`impulse_evals/repeat.py`, `tests/test_repeat_runs.py` drafted).
 - Step 23: pytest plugin (`impulse_evals/pytest_plugin.py`, `tests/test_pytest_plugin.py` drafted; needs the
   `pytest11` entry point in pyproject and a reinstall).
 - Step 25: `action.yml`, `impulse_evals/github_summary.py`, `tests/test_github_action.py` drafted (bash:

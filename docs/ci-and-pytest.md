@@ -14,6 +14,7 @@ impulse run evals/config.yaml --junit-xml reports/impulse.xml       # one JUnit 
 - Exit code 2: a usage or config error; nothing was judged.
 - Exit code 3: incomplete. Nothing failed at the `--fail-on` level, but a scenario got no verdict: the agent was unreachable or crashed, a model provider failed, or the judge gave no usable answer.
 - In the JUnit file a judged problem is a `<failure>` naming the rule and the turn, a scenario with no verdict is an `<error>`, and a dry run marks scenarios `<skipped>`.
+- `impulse run evals/config.yaml --repeat 5 --pass-rate 0.8` runs every scenario 5 times, prints each scenario's pass rate, flags flaky ones, and fails a scenario that passed fewer than 4 of 5.
 
 ## Details
 
@@ -71,6 +72,35 @@ What is written, and what is not:
 - A judge reason can quote what the caller or the agent said. Treat the file like the report.
 
 A file that cannot be written (for example the path is a folder) exits 2 after the run folder is written.
+
+### Repeat runs and flaky scenarios
+
+The simulated caller and the judge are language models, so one scenario can pass on one run and fail on the next. `--repeat N` runs every scenario N times and reports how often it passed:
+
+```bash
+impulse run evals/config.yaml --repeat 5                         # every repeat must pass (the default)
+impulse run evals/config.yaml --repeat 5 --pass-rate 0.8     # 4 of 5 is enough
+```
+
+- All repeats go into one run folder. Scenario `refund` becomes `refund #1` to `refund #5` in `run.json`, `scenarios/` and the report. (A `'` is added when such a name is already taken.)
+- After the run summary, one line per scenario shows its outcome, its pass rate, and `FLAKY` when at least one repeat passed and one failed:
+
+```text
+Repeat runs: 3 per scenario, pass rate at --fail-on high (repeats with no verdict or a divergence are not counted)
+  FAIL        refund  2/3 passed (67%)  FLAKY
+Flaky scenarios: 1
+```
+
+- A repeat passes when it has no problem at the `--fail-on` level. So the pass rate uses the same rule as the exit code, not the PASS/FAIL word of each repeat line, which counts every severity.
+- `--pass-rate R` (0 to 1) is the pass rate each scenario needs. The default is 1: every repeat must pass, so the existing `--fail-on` levels keep their exact meaning. A scenario below `R` fails the run (exit code 1).
+- A repeat with no verdict (a scenario error, a provider outage, an unusable judge answer) is never counted as a pass or as a fail, and is left out of the pass rate. When such repeats could change the result, the scenario has no verdict (exit code 3). For example, with 2 passes and 1 repeat without a verdict, `--pass-rate 1` gives exit code 3, and `--pass-rate 0.6` passes (2 of 3 is enough even if that repeat had failed).
+- A replayed production call that diverged is not counted at all.
+- Each flaky scenario also becomes a run warning, so the report's header shows it.
+- `repeat.json` in the run folder holds, per scenario, the counts, the pass rate, the flaky flag and the outcome of each repeat.
+- With `--junit-xml`, a scenario is still one test case. Its properties are `repeats`, `passed`, `failed`, `inconclusive`, `diverged`, `pass_rate` and `flaky`, and its `<system-out>` lists every repeat.
+- Cost: N repeats cost N times the model calls. Try `--dry-run --repeat N` first; a dry run makes no model calls.
+- A scenario with a fixed `seed` gets the same seed on every repeat, which makes the simulated caller less varied.
+- `impulse compare` matches scenarios by name, so compare repeat runs with repeat runs of the same N.
 
 ## Next steps
 
