@@ -18,8 +18,12 @@ Worktree `C:\Users\HP\Desktop\impulse-wt-c`, branch `feat/qa-ci`.
   `tests/test_github_action.py` (runs the steps with MinGit's bash 5.3: no coreutils, so builtins only).
   Full suite 3.12: 4691 passed, 15 skipped.
 
+- Review pass: added `include-hidden-files: true` to the artifact upload (and to the ci-integration.md workflow), a
+  diverged-only run skips (never passes) in pytest, a dry run with --repeat shows no pass rate.
+- Final full suites: 3.11 / 3.12 / 3.14: 4692 passed, 15 skipped each.
+
 ## Next
-- Independent review of the whole diff; full suite on 3.11, 3.12, 3.14.
+- Nothing: track done. Lead: merge, apply changes/c.md, rebuild the skill reference.
 
 ## Last commit
-- (see `git log`)
+- see `git log` (branch feat/qa-ci)

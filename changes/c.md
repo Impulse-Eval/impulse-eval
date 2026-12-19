@@ -2,6 +2,8 @@
 
 Ready-to-paste text for the files Track C may not edit. Each block says where it goes.
 
+Shared files Track C changed (small, grouped): `impulse_evals/cli.py` (three options at the end of `run_command`, one `except` for infrastructure errors, `plan_repeats` before `runner.run`, and `_scenario_verdicts` / `_finish_run` after it; `fail_on_reasons` is unchanged), `pyproject.toml` (the `pytest11` entry point), and the exit-code expectations in `tests/test_cli_exit_codes.py`, `tests/test_custom_adapter.py`, `tests/test_http_adapter.py` (scenario errors: 1 -> 3). New: `impulse_evals/gate.py`, `junit.py`, `repeat.py`, `pytest_plugin.py`, `github_summary.py`, `action.yml`, `docs/ci-and-pytest.md`; `docs/ci-integration.md` updated.
+
 ## CHANGELOG
 
 For `docs/changelog.md`, under "Unreleased":
