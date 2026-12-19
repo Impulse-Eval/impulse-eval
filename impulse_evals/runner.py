@@ -359,6 +359,10 @@ def _config_redactor(config: ProjectConfig, toml: Optional[TomlConfig]) -> _Reda
     if config.voice_config is not None:
         for block in (config.voice_config.tts, config.voice_config.stt):
             values.extend(url_credentials(getattr(block, "endpoint_url", None)))
+    # Track D: the detectors' key variables (DETECTIF_API_KEY is in config.INTEGRATION_KEY_NAMES).
+    for detector in config.detectors:
+        names.append(getattr(detector, "api_key_env", None))
+        values.extend(url_credentials(getattr(detector, "url", None) or getattr(detector, "base_url", None)))
     return _Redactor(
         toml=toml,
         names=tuple(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip())),
@@ -1539,6 +1543,17 @@ async def _run_scenario(
         for index, failure in enumerate(evaluation.failures)
         if index >= first_unreported and index not in evaluation.stopped
     ]
+    # Track D (docs/detectors.md): audio detectors after the judge; none without a detectors: block.
+    # Report-only unless a threshold is set; a gating detector that is unavailable leaves no verdict.
+    from impulse_evals.detectors.hook import run_detectors
+
+    detected = await run_detectors(
+        config, transcript, run_dir=setup.files.run_dir if setup.files is not None else None,
+        dry_run=setup.dry_run, redact=setup.redact,
+    )
+    evaluation.metrics.extend(detected.metrics)
+    if error is None and detected.error is not None:
+        error = detected.error
     result = ScenarioResult(
         scenario_name=scenario.name,
         transcript=transcript,
@@ -1557,7 +1572,7 @@ async def _run_scenario(
         evaluation_warnings=[
             EVALUATION_FAILED_WARNING.format(scenario_name=scenario.name, check_id=check_id, message=message)
             for check_id, message in unreported
-        ],
+        ] + detected.warnings,   # Track D: detector notes (deduplicated with the run warnings)
         voice_warnings=voice_warnings,
     )
 

@@ -41,6 +41,9 @@ from impulse_evals.datasets.source import DatasetSource, check_dataset_sources
 # Built-in scenario packs (Track A): the scenario_packs: list, expanded by load_config.
 from impulse_evals.scenario_packs import ScenarioPackRef, expand_scenario_packs
 
+# Audio detectors (Track D): the detectors: block, off and report-only by default (docs/detectors.md).
+from impulse_evals.detectors.config import DetectorConfig
+
 # ------------------------------------------------------------------------------------------------
 # Errors
 # ------------------------------------------------------------------------------------------------
@@ -321,7 +324,8 @@ class ProjectConfig(BaseModel):
     scenarios: list[Scenario] = []
     datasets: list[DatasetSource] = []    # production datasets (docs/production-datasets.md)
     scenario_packs: list[Union[str, ScenarioPackRef]] = []   # built-in packs (docs/scenario-packs.md)
-    config_dir: Path                      # folder of the config file
+    detectors: list[DetectorConfig] = []  # Track D: audio detectors, off by default (docs/detectors.md)
+    config_dir: Path                     # folder of the config file
     warnings: list[str] = []              # every config warning, in SPEC.md section 8.2 order
 
 

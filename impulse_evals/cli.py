@@ -820,6 +820,11 @@ def _finish_run(
         # plan.config: the scenarios a real run would run (dataset scenarios and --repeat copies included).
         for line in dry_run_lines(plan.config, toml):
             _echo(_redact(line))
+        # Track D: detector checks and audio minutes (docs/detectors.md); nothing without detectors:.
+        from impulse_evals.detectors.estimate import dry_run_lines as detector_dry_run_lines
+
+        for line in detector_dry_run_lines(plan.config):
+            _echo(_redact(line))
         _echo("Dry run: --fail-on is not applied.")
         return
     for line in gate.gate_lines(found, level, code):
