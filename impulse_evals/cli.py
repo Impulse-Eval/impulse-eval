@@ -1532,7 +1532,8 @@ def doctor_command(
 
         rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in hf_doctor_rows(cfg, toml))
         # Track S, Step 7: LiveKit server, realtime extra, key shapes, audio tools, dataset files.
-        rows.extend(_Row(*row) for row in asyncio.run(doctor_checks.setup_rows(cfg, toml, redact=_redact)))
+        passed = [row.check for row in rows if row.status == "PASS"]
+        rows.extend(_Row(*row) for row in asyncio.run(doctor_checks.setup_rows(cfg, toml, _redact, passed)))
 
     _echo("impulse doctor")
     _print_rows(rows)

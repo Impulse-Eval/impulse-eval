@@ -142,9 +142,15 @@ def _agent_key_names(cfg: ProjectConfig) -> list[str]:
     return [name.strip() for name in names if isinstance(name, str) and name.strip()]
 
 
-def key_shape_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[Row]:
+def key_shape_rows(
+    cfg: ProjectConfig, toml: Optional[TomlConfig], passed_checks: Iterable[str] = ()
+) -> list[Row]:
     """One row per key variable (model roles and the agent's keys) whose value cannot work as set.
-    A role whose model or key does not resolve is skipped: its model row already fails."""
+    A role whose model or key does not resolve is skipped: its model row already fails. A key used only
+    by model roles whose ping passed (``passed_checks`` holds "primary model", ...) is INFO, not FAIL:
+    the provider accepted it, so the doctor must not call it broken; a line break stays FAIL (HTTP
+    clients refuse it in a header, so a run that sends it differently would still fail)."""
+    passed = set(passed_checks)
     from impulse_evals.config import ROLES, ConfigError, resolve_key
 
     users: dict[str, list[str]] = {}
@@ -164,6 +170,9 @@ def key_shape_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[Row]:
         problem = key_shape_problem(resolve_key(name, toml))
         if problem is not None:
             status, text = problem
+            pinged = all(user in passed for user in used_by) and "agent" not in used_by
+            if status == "FAIL" and pinged and "line break" not in text:
+                status, text = "INFO", text + "; the provider still accepted it, but fix it before it breaks"
             rows.append((status, f"key {name}", f"the value of {name} (used by: {', '.join(used_by)}) {text}"))
     return rows
 
@@ -329,11 +338,17 @@ def _problems_text(problems: Sequence[str]) -> str:
 # ------------------------------------------------------------------------------------------------
 
 
-async def setup_rows(cfg: ProjectConfig, toml: Optional[TomlConfig], redact: Callable[[str], str] = _identity) -> list[Row]:
+async def setup_rows(
+    cfg: ProjectConfig,
+    toml: Optional[TomlConfig],
+    redact: Callable[[str], str] = _identity,
+    passed_checks: Iterable[str] = (),
+) -> list[Row]:
+    """Every setup row; ``passed_checks`` are the check names of the PASS rows printed before them."""
     rows: list[Row] = []
     rows += await livekit_server_rows(cfg)
     rows += extra_rows(cfg)
-    rows += key_shape_rows(cfg, toml)
+    rows += key_shape_rows(cfg, toml, passed_checks)
     rows += audio_rows(cfg)
     rows += dataset_rows(cfg, redact)
     return [(status, check, redact(detail)) for status, check, detail in rows]
@@ -509,7 +524,8 @@ def _info_fix(check: str, detail: str) -> Optional[str]:
     if check.startswith("dataset ") and "skipped" in detail:
         return "fix the lines named above if you want those calls tested; impulse dataset import <file> --name <name> lists every problem"
     if check.startswith("key "):
-        return "set the key again without spaces at the start or end"
+        name = check[len("key "):]
+        return f"set {name} again with only the key itself (no quotes, spaces or line breaks)"
     if check == "python version":
         return "if something fails, use Python 3.12 (tested) in a new virtual environment"
     if check == "system prompt" and detail.startswith("none"):

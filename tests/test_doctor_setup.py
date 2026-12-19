@@ -85,8 +85,12 @@ def test_key_shape_problem_accepts_ordinary_keys(value):
     assert key_shape_problem(value) is None
 
 
-def test_doctor_quoted_key_is_a_fail_row_without_the_value(impulse_project, mock_llm, cli, monkeypatch):
-    mock_llm.set_default("OK")   # the ping passes here; a real provider would refuse the quoted key
+def _refuse_key(call):
+    raise RuntimeError("AuthenticationError: 401 Incorrect API key provided")
+
+
+def test_doctor_quoted_key_refused_by_the_ping_is_a_fail_row_without_the_value(impulse_project, mock_llm, cli, monkeypatch):
+    mock_llm.responder = _refuse_key
     monkeypatch.setenv("OPENAI_API_KEY", f'"{SECRET}"')
     result = cli.invoke("doctor", _config(impulse_project, judge=_judge(primary=HOSTED_MODEL)))
     text = cli.text(result)
@@ -94,6 +98,46 @@ def test_doctor_quoted_key_is_a_fail_row_without_the_value(impulse_project, mock
     assert [row for row in _table_rows(result, "FAIL") if "key OPENAI_API_KEY" in row and "wrapped in quotes" in row], text
     assert SECRET not in result.output
     assert [fix for fix in _fixes(result) if fix.startswith("- key OPENAI_API_KEY:")], text
+
+
+def test_doctor_quoted_key_accepted_by_the_ping_is_info_only(impulse_project, mock_llm, cli, monkeypatch):
+    # The provider accepted the key: the doctor must not call it broken (no false FAIL).
+    mock_llm.set_default("OK")
+    monkeypatch.setenv("OPENAI_API_KEY", f'"{SECRET}"')
+    result = cli.invoke("doctor", _config(impulse_project, judge=_judge(primary=HOSTED_MODEL)))
+    text = cli.text(result)
+    assert result.exit_code == 0, text
+    assert [row for row in _table_rows(result, "INFO") if "key OPENAI_API_KEY" in row and "still accepted" in row], text
+    assert SECRET not in result.output
+    assert [fix for fix in _fixes(result) if fix.startswith("- key OPENAI_API_KEY:")], text
+
+
+def test_doctor_key_with_a_line_break_fails_even_when_the_ping_passes(impulse_project, mock_llm, cli, monkeypatch):
+    mock_llm.set_default("OK")
+    monkeypatch.setenv("OPENAI_API_KEY", SECRET + "\r\n")
+    result = cli.invoke("doctor", _config(impulse_project, judge=_judge(primary=HOSTED_MODEL)))
+    text = cli.text(result)
+    assert result.exit_code == 2, text
+    assert [row for row in _table_rows(result, "FAIL") if "key OPENAI_API_KEY" in row and "line break" in row], text
+    assert SECRET not in result.output
+
+
+def test_doctor_quoted_agent_key_is_a_fail_row(impulse_project, mock_llm, cli, monkeypatch):
+    async def fake_open(host, port):
+        return object(), _FakeWriter()
+
+    mock_llm.set_default("OK")
+    monkeypatch.setattr(asyncio, "open_connection", fake_open)
+    monkeypatch.setenv("IMPULSE_TEST_AGENT_KEY", f"'{SECRET}'")
+    config = impulse_project.write_config(
+        [impulse_project.scenario("doctor_probe", metrics=["UNIV-013"])],
+        agent={"adapter": "http", "http": {"url": "http://localhost:8080/turn", "api_key_env": "IMPULSE_TEST_AGENT_KEY"}},
+    )
+    result = cli.invoke("doctor", config)
+    text = cli.text(result)
+    assert result.exit_code == 2, text
+    assert [row for row in _table_rows(result, "FAIL") if "key IMPULSE_TEST_AGENT_KEY" in row and "(used by: agent)" in row], text
+    assert SECRET not in result.output
 
 
 def test_doctor_good_key_adds_no_key_row(impulse_project, mock_llm, cli, monkeypatch):
