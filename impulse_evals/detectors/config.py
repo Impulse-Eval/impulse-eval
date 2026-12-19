@@ -128,6 +128,10 @@ class _DetectifBase(_Base):
 
     audio: Optional[AudioSource] = None   # runs: none by default (Impulse's audio is synthetic)
     allow_synthetic_audio: bool = False   # required to run on a run's (synthetic) audio
+    # Stereo recordings of real calls (impulse dataset detect / triage): the channel of the other party
+    # (the caller of an inbound agent, the callee of an outbound one). None: mono mix, and the deepfake
+    # check cuts the caller's turns by their timestamps instead.
+    remote_channel: Optional[Literal[0, 1]] = None
     max_per_minute: int = Field(10, ge=1, le=600)
     max_concurrent: int = Field(3, ge=1, le=50)
     max_retries: int = Field(3, ge=0, le=8)
@@ -170,7 +174,8 @@ class DetectifCallAnswerConfig(_DetectifBase):
     base_url: str = "https://api.noesis.detectif.ai"
     record: bool = False                  # Detectif's default is true (kept 30 days); Impulse sends false
     language: Optional[Literal["en", "hi"]] = None
-    min_confidence: float = Field(0.8, ge=0.0, le=1.0)
+    # Triage excludes a non-human call at or above this confidence; never below the triage default 0.8.
+    min_confidence: float = Field(0.8, ge=0.8, le=1.0)
     timeout_s: float = Field(180.0, ge=120.0, le=1800)   # the answer takes about as long as the call (<= 1 min analysed)
 
     @field_validator("threshold")

@@ -9,8 +9,10 @@ import httpx
 import numpy as np
 import pytest
 from conftest import pcm_tone, wav_bytes
-
-from test_runner_voice import AUDIO_AGENT, _voice_config  # the voice-mode setup of the runner tests
+from test_runner_voice import (  # the voice-mode setup of the runner tests
+    AUDIO_AGENT,
+    _voice_config,
+)
 
 # ---------------------------------------------------------------------------------------------
 # Helpers

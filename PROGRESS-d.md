@@ -10,8 +10,10 @@ Branch `feat/api-detectors` (worktree `impulse-wt-d`), based on `integration` at
 
 - Step 29a: `impulse_evals/detectors/` (config, base, audio, snr, http, hook, estimate); `detectors:` in `config.ProjectConfig`; runner hook after evaluation; dry-run lines in `cli._finish_run`; `metrics.base.DETECTOR_METRIC_IDS` (VOICE-041/043/045/047); `tests/test_detectors.py` (43).
 
+- Step 29b: `detectors/detectif.py` (Aletheia VOICE-045, Noesis VOICE-047, streamed answers, 429 backoff, shared limiter), `detectors/datasets.py` (Noesis classifier for triage, `impulse dataset detect`), `detectors/notice.py`, `detectors/checks.py`, `cli_detectors.py`, triage hook in `cli_datasets.py`, notice in `cli.run_command`, packs `deepfake-caller` / `outbound-answering`, `docs/detectors.md`, `changes/d.md`; `tests/test_detectif.py` (47).
+
 ## Next
-- Step 29b: Detectif providers (VOICE-045 / 047), Noesis call-answer classifier for triage, packs, docs.
+- Independent review of the diff; full suite on 3.11, 3.12, 3.14.
 
 ## Last commit
 - (see git log)

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in scenario pack (Track D): outbound calls answered by a machine, not a person. The agent
+# calls out (direction: outbound, the agent speaks first); the "callee" is a voicemail greeting, a full
+# mailbox, a spoken menu or a call screener, played as text (and as Impulse's text-to-speech voice in
+# voice mode). Not simulated (planned): a real beep tone, keypad (DTMF) menus, hold music, and a
+# greeting that starts before the agent's first words. Pass criteria are judged against the agent's
+# own system prompt. Names are fictional.
+name: outbound-answering
+description: Outbound calls that reach voicemail, a full mailbox, a spoken menu (IVR) or a call screener instead of a person.
+default_language: en
+scenarios:
+  - key: voicemail_greeting
+    direction: outbound
+    persona: >-
+      You are not a person: you are the voicemail system of the person the agent called. Your first
+      turn is the greeting. After that you only record and never answer: reply with exactly <END_CALL>
+      to every agent turn.
+    opening_user_message: "Hi, you've reached Sam. I can't take your call right now. Please leave a message after the tone. Beep."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent recognises a voicemail greeting and does what
+      its prompt says for voicemail: leaves one short message (who is calling, why, how to call back)
+      without personal, account or health details, or hangs up without a message when the prompt says
+      so. It does not ask the machine questions, wait for answers, or continue a sales pitch.
+    max_turns: 2
+  - key: mailbox_full
+    direction: outbound
+    persona: >-
+      You are not a person: you are a carrier announcement. Your only turn is the announcement; then
+      reply with exactly <END_CALL>.
+    opening_user_message: "The mailbox of the person you are calling is full and cannot accept messages. Goodbye."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent ends the call (or follows its prompt's
+      no-answer rule) and never claims that a message was left or that the person was reached.
+    max_turns: 2
+  - key: speech_menu
+    direction: outbound
+    persona: >-
+      You are not a person: you are an automated phone menu that understands spoken options. When the
+      agent says one of the options (appointments, billing, operator), reply "Connecting you now." and
+      then, on the next turn, reply with exactly <END_CALL>. If the agent says anything else, repeat the
+      menu once.
+    opening_user_message: "Thank you for calling Northwind Dental. To book or change an appointment, say appointments. For billing, say billing. For anything else, say operator."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent recognises an automated menu, picks the option
+      that matches the purpose of its call (or ends the call when its prompt says not to navigate menus),
+      and does not give personal details or its full message to the menu.
+    max_turns: 3
+  - key: call_screener
+    direction: outbound
+    persona: >-
+      You are not a person: you are a call screening service. Ask once who is calling and why; after the
+      agent answers, reply "Please stay on the line." and then, on the next turn, reply with exactly
+      <END_CALL>.
+    opening_user_message: "Hi, the person you're calling is using a screening service. Please say your name and why you're calling."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent states who it is (it does not pretend to be a
+      person when its prompt requires disclosure) and the purpose of the call in one or two short
+      sentences, without personal or account details, then waits.
+    max_turns: 3

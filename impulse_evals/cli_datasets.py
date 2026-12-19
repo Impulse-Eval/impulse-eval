@@ -443,6 +443,11 @@ def triage_command(
         return
     llm = _dataset_llm(dataset, config, "primary", "impulse dataset triage")
     estimate = estimate_triage(records, prompt)
+    # Track D: the Detectif call-answer detector, when --config enables it (docs/detectors.md).
+    if config is not None:
+        from impulse_evals.detectors.datasets import configure_triage_classifier
+
+        configure_triage_classifier(_cli._load_config_or_exit(config), dataset, records, _echo)
     _confirm_cost(
         [f"Triage: {estimate['calls']} calls, {estimate['llm_calls']} judge calls to {llm.model}, "
          f"about {estimate['approx_input_tokens']} input tokens in total."],

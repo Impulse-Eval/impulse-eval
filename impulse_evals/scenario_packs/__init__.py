@@ -42,6 +42,8 @@ from impulse_evals.models import Scenario
 __all__ = ["PLANNED_PACKS", "PackError", "PackInfo", "ScenarioPackRef", "expand_pack", "expand_scenario_packs", "pack_names", "packs"]
 
 PACK_FILES = {"spoken-numbers": "spoken_numbers.yaml", "code-switching": "code_switching.yaml", "noisy-callers": "noisy_callers.yaml"}
+# Track D (docs/detectors.md): a synthetic-voice fraud caller and outbound calls answered by machines.
+PACK_FILES.update({"deepfake-caller": "deepfake_caller.yaml", "outbound-answering": "outbound_answering.yaml"})
 PLANNED_PACKS = {
     "barge-in": (
         "barge-in (interruptions) is planned, not available: Impulse cannot interrupt the agent yet "

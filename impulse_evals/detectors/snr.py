@@ -25,7 +25,7 @@ MIN_SECONDS = 1.0
 MIN_SPREAD_DB = 3.0
 
 
-def estimate_snr_db(samples, rate: int) -> float:  # noqa: ANN001 - numpy array
+def estimate_snr_db(samples, rate: int) -> float:
     """The estimate (see the module docstring); raises ``DetectorUnavailable``."""
     import numpy as np
 

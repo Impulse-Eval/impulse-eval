@@ -12,7 +12,7 @@ other formats through pydub + ffmpeg when the ``voice`` extra is installed).
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from typing import Any
+from typing import Any, Optional
 
 from impulse_evals.detectors.base import DetectorUnavailable
 
@@ -27,12 +27,30 @@ def load_mono(data: bytes) -> tuple[Any, int]:
 
     try:
         samples, rate = audio_utils.decode_wav(audio_utils.ensure_wav(data))
-    except Exception as exc:  # noqa: BLE001 - unreadable audio is "detector unavailable", never a result
+    except Exception as exc:
         hint = "" if audio_utils.is_wav(data) else ' (non-WAV audio needs the voice extra and ffmpeg: pip install "impulse-evals[voice]")'
         raise DetectorUnavailable(f"cannot decode the audio ({type(exc).__name__}){hint}") from None
     if rate <= 0:
         raise DetectorUnavailable("the audio has no sample rate")
     return audio_utils.to_mono(samples), int(rate)
+
+
+def _decoded(data: bytes) -> tuple[Any, int]:
+    from impulse_evals.voice import audio_utils
+
+    try:
+        samples, rate = audio_utils.decode_wav(audio_utils.ensure_wav(data))
+    except Exception as exc:
+        raise DetectorUnavailable(f"cannot decode the audio ({type(exc).__name__})") from None
+    return samples, int(rate)
+
+
+def load_stereo(data: bytes) -> Optional[tuple[Any, int]]:
+    """``(float32 (frames, 2) samples, rate)`` of a two-channel recording, or None for mono audio."""
+    samples, rate = _decoded(data)
+    if getattr(samples, "ndim", 1) == 2 and samples.shape[1] == 2:
+        return samples, rate
+    return None
 
 
 def join(clips: Iterable[tuple[Any, int]]) -> tuple[Any, int]:

@@ -143,7 +143,7 @@ async def run_detectors(
             metric = metric.model_copy(update={"name": name, "reason": redact(metric.reason)})
         except DetectorUnavailable as exc:
             metric = unavailable_metric(metric_id, name, redact(str(exc)), report_only=report_only)
-        except Exception as exc:  # noqa: BLE001 - a detector bug is "unavailable", never a verdict or a crash
+        except Exception as exc:
             metric = unavailable_metric(metric_id, name, f"unexpected error ({type(exc).__name__})", report_only=report_only)
         outcome.metrics.append(metric)
         if metric.reason.startswith(DETECTOR_UNAVAILABLE) and not report_only and outcome.error is None:

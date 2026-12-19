@@ -95,7 +95,7 @@ def error_code(response: Any) -> str:
     text = f"HTTP {response.status_code}"
     try:
         body = response.json()
-    except Exception:  # noqa: BLE001 - not JSON
+    except Exception:
         return text
     code = None
     if isinstance(body, Mapping):
@@ -215,7 +215,7 @@ class HTTPDetector:
             raise DetectorUnavailable(error_code(response))
         try:
             body = response.json()
-        except Exception:  # noqa: BLE001
+        except Exception:
             raise DetectorUnavailable("the answer is not JSON") from None
         value = dotted(body, config.score_field)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):

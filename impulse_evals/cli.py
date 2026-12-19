@@ -720,6 +720,11 @@ def run_command(
     show_notice = not dry_run and _privacy_notice_due()
     if show_notice:   # before the runner sends anything
         _echo(PRIVACY_NOTICE)
+    if not dry_run:   # Track D: Detectif detectors on this run's audio: audio leaves the machine (once)
+        from impulse_evals.detectors.notice import detectif_entries, notice_lines
+
+        for line in notice_lines(detectif_entries(cfg, run_audio_only=True)):
+            _echo(line)
     from impulse_evals.repeat import plan_repeats   # --repeat N: every scenario N times (repeat.py)
 
     plan = plan_repeats(cfg, repeat)
@@ -2218,6 +2223,10 @@ app.add_typer(models_app, name="models")
 from impulse_evals import cli_serve as _cli_serve  # noqa: E402
 
 _cli_serve.register(app)
+# Track D, Step 29: impulse dataset detect (detectors on the recordings of imported calls).
+from impulse_evals import cli_detectors as _cli_detectors  # noqa: E402
+
+_cli_detectors.register(app)
 
 if __name__ == "__main__":
     app()
