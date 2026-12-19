@@ -67,6 +67,14 @@ def impulse_check(
     ``--fail-on``; check the result with ``assert_no_critical``.
     """
     config = load_config(config_path)
+    if config.datasets:   # production datasets: their scenarios run too, as with impulse run
+        from impulse_evals.config import check_scenarios, load_project_toml, redact
+        from impulse_evals.datasets.scenarios import expand_datasets
+
+        toml = load_project_toml()
+        expansion = expand_datasets(config, secret_redact=lambda text: redact(text, toml))
+        config.warnings = list(dict.fromkeys([*config.warnings, *check_scenarios(expansion.scenarios), *expansion.warnings]))
+        config.scenarios.extend(expansion.scenarios)
     if scenario_name is not None:
         selected = [scenario for scenario in config.scenarios if scenario.name == scenario_name]
         if not selected:
@@ -91,6 +99,8 @@ def _critical_problems(run_result: RunResult) -> list[str]:
     this helper keeps although ``impulse run`` defaults to ``high`` since fixes round 4)."""
     problems: list[str] = []
     for result in run_result.scenario_results:
+        if result.diverged is not None:   # a diverged replay is never a failure (production datasets)
+            continue
         if result.error is not None:
             problems.append(f"{result.scenario_name}: scenario error: {result.error}")
         for score in result.assertion_results:

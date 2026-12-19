@@ -97,6 +97,27 @@ class NoiseSettings(BaseModel):
         return value
 
 
+class ReplayTurn(BaseModel):
+    """One turn of a recorded production call, replayed verbatim (``Scenario.replay``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    speaker: Literal["caller", "agent"]
+    text: str
+
+
+class ScenarioOrigin(BaseModel):
+    """Where a production-derived scenario came from (``ScenarioResult.origin``; the report's source
+    label and production filter)."""
+
+    source: Literal["production"] = "production"
+    dataset: Optional[str] = None
+    call_id: Optional[str] = None
+    failure_note: Optional[str] = None
+    mode: Literal["resimulate", "replay"] = "resimulate"
+    cluster: Optional[str] = None
+
+
 class Scenario(BaseModel):
     name: str
     language: str
@@ -117,6 +138,28 @@ class Scenario(BaseModel):
     forbidden_tool_calls: list[str] = []  # tool names that must never be called in this scenario (UNIV-025)
     # Noise simulation (EXPERIMENTAL): None = voice_config.noise applies; False = no noise for this scenario.
     noise: Union[NoiseSettings, Literal[False], None] = None
+    # Production datasets (docs/production-datasets.md). None everywhere for generated and
+    # hand-written scenarios (the report labels those "generated").
+    source: Optional[Literal["generated", "production"]] = None
+    dataset: Optional[str] = None
+    call_id: Optional[str] = None
+    failure_note: Optional[str] = None
+    failure_turn: Optional[int] = None    # turn (1-based, original call) where things went wrong
+    cluster: Optional[str] = None         # failure cluster name (impulse dataset cluster)
+    # Replay mode: the original turns, the caller's sent verbatim; set = replay, None = re-simulate.
+    replay: Optional[list[ReplayTurn]] = None
+
+    def origin(self) -> Optional[ScenarioOrigin]:
+        """The production origin of this scenario, or None for a generated / hand-written one."""
+        if self.source != "production":
+            return None
+        return ScenarioOrigin(
+            dataset=self.dataset,
+            call_id=self.call_id,
+            failure_note=self.failure_note,
+            mode="replay" if self.replay is not None else "resimulate",
+            cluster=self.cluster,
+        )
 
 
 class WordTiming(BaseModel):
@@ -170,6 +213,17 @@ class ScenarioResult(BaseModel):
     passed: bool
     error: Optional[str] = None
     inject_events: list[InjectEvent] = []  # copied from the Scenario so v2 can replay them
+    # Production datasets: where the scenario came from (None = generated / hand-written), and, for a
+    # replayed call, why the replay stopped ("diverged": its own outcome, never a pass or a failure).
+    origin: Optional[ScenarioOrigin] = None
+    diverged: Optional[str] = None
+
+
+def is_diverged(result: ScenarioResult) -> bool:
+    """True when a replayed production call stopped because the agent's reply no longer fit the
+    recorded caller's next turn. Such a result is neither passed nor failed: it is left out of every
+    pass / fail count, ``--fail-on``, ``impulse compare`` and ``assert_no_critical``."""
+    return result.diverged is not None
 
 
 class RunResult(BaseModel):
@@ -192,6 +246,9 @@ class RunResult(BaseModel):
     metric_summary: dict[str, MetricResult]
     latency_profile: LatencyProfile
     warnings: list[str] = []              # run-level warnings shown in the report header (deduplicated, in first-seen order)
+    diverged: int = 0                     # replayed calls that diverged: in total_scenarios, not in passed / failed
+
+
 
 
 class ScenarioDiff(BaseModel):
@@ -222,6 +279,7 @@ class CompareResult(BaseModel):
     critical_regressions: list[str]       # scenario names where a critical assertion newly failed or a scenario error is new in B
     check_regressions: list[ScenarioDiff] = []  # fail->fail scenarios with at least one newly failing check
     high_regressions: list[str] = []      # scenario names where a high assertion newly failed or UNIV-019 / UNIV-025 is newly poor
+    diverged_scenarios: list[str] = []    # in both runs but diverged (replay) in either: not compared
 
 
 def compute_passed(scenario_result: ScenarioResult) -> bool:
@@ -229,8 +287,11 @@ def compute_passed(scenario_result: ScenarioResult) -> bool:
 
     A scenario passes iff it has zero failed assertions of any severity, zero metrics labeled
     ``poor`` that are neither skipped nor informational, and no ``error``. Warnings never fail a
-    scenario. The stored ``passed`` value is ignored: the result is computed from the lists.
+    scenario. The stored ``passed`` value is ignored: the result is computed from the lists. A
+    diverged replay (``is_diverged``) is never passed (and never counted as failed either).
     """
+    if scenario_result.diverged is not None:
+        return False
     if scenario_result.error is not None:
         return False
     if any(score.result == "fail" for score in scenario_result.assertion_results):

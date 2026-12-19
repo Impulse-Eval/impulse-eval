@@ -179,8 +179,33 @@ def mode_metrics(voice_mode: bool) -> tuple[str, ...]:
     return VOICE_MODE_METRICS if voice_mode else TEXT_MODE_METRICS
 
 
-def build_generation_prompt(system_prompt: str, *, domain: str, language: str, count: int, voice_mode: bool) -> str:
-    """The SPEC.md section 11 generation prompt (the system prompt is inserted verbatim)."""
+EXISTING_SCENARIOS_NOTE = (
+    "\n\nThese tests already exist (made from production calls); do not generate duplicates of them, "
+    "cover other situations instead:\n{items}\nOutput YAML only. No explanation. No preamble."
+)
+MAX_EXISTING_ITEMS = 50
+
+
+def existing_scenarios_note(existing: Sequence[str]) -> str:
+    """The note appended to the generation prompt for ``impulse generate --dataset`` (empty when none)."""
+    items = [" ".join(str(item).split()) for item in existing if str(item).strip()][:MAX_EXISTING_ITEMS]
+    if not items:
+        return ""
+    return EXISTING_SCENARIOS_NOTE.format(items="\n".join(f"- {item}" for item in items))
+
+
+def build_generation_prompt(
+    system_prompt: str, *, domain: str, language: str, count: int, voice_mode: bool, existing: Sequence[str] = ()
+) -> str:
+    """The SPEC.md section 11 generation prompt (the system prompt is inserted verbatim). ``existing``
+    (production-derived tests, one line each) adds a do-not-duplicate note; without it the prompt is
+    exactly the SPEC.md text."""
+    return _base_generation_prompt(
+        system_prompt, domain=domain, language=language, count=count, voice_mode=voice_mode
+    ) + existing_scenarios_note(existing)
+
+
+def _base_generation_prompt(system_prompt: str, *, domain: str, language: str, count: int, voice_mode: bool) -> str:
     happy, edge, adversarial, hallucination = allocate_mix(count)
     return GENERATION_PROMPT_TEMPLATE.format(
         count=count,
@@ -430,15 +455,17 @@ async def generate_scenarios(
     voice_mode: bool = False,
     model: str,
     options: Optional[Mapping[str, Any]] = None,
+    existing: Sequence[str] = (),
 ) -> list[Scenario]:
     """Generate validated scenarios for ``system_prompt`` with the primary ``model`` (SPEC.md section 11).
 
     An unknown ``domain`` is treated as ``general`` (the caller prints the warning). Raises
-    ``GenerationError`` when the answer is invalid after the one retry.
+    ``GenerationError`` when the answer is invalid after the one retry. ``existing`` lists
+    production-derived tests the model must not duplicate.
     """
     resolved = resolve_domain(domain)[0]
     prompt = build_generation_prompt(
-        system_prompt, domain=resolved, language=language, count=count, voice_mode=voice_mode
+        system_prompt, domain=resolved, language=language, count=count, voice_mode=voice_mode, existing=existing
     )
 
     def parse(answer: str) -> list[Scenario]:

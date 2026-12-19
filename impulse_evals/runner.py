@@ -147,6 +147,7 @@ from impulse_evals.models import (
     ToolCall,
     Turn,
     compute_passed,
+    is_diverged,
 )
 from impulse_evals.provider_errors import provider_error_text
 from impulse_evals.reporter import (
@@ -616,6 +617,8 @@ class _Setup:
     # resampled to a TTS rate ((path, rate) -> samples), shared by every scenario.
     noise_sources: dict[str, Any] = field(default_factory=dict)
     noise_resampled: dict[tuple[str, int], Any] = field(default_factory=dict)
+    # Production datasets, replay mode: the fast-model fit check (None in a dry run: every turn fits).
+    fit_checker: Any = None
 
     async def summary_for(self, system_prompt: Optional[str]) -> str:
         if self.summarizer is None:   # dry run: the scripted simulator ignores the summary
@@ -721,7 +724,15 @@ def _prepare(
     # Voice providers too are built (and every scenario language checked) before the first paid call.
     voice = _build_voice(config, toml) if voice_mode else None
 
+    fit_checker = None
+    if any(scenario.replay is not None for scenario in config.scenarios):
+        from impulse_evals.datasets.llm import DatasetLLM
+        from impulse_evals.datasets.replay import FitChecker
+
+        fit_checker = FitChecker(DatasetLLM(models["fast"], options["fast"]))
+
     return _Setup(
+        fit_checker=fit_checker,
         judge=LiteLLMJudge(models["primary"], models["fast"], options["primary"], options["fast"], redact=redactor),
         simulator=Simulator(
             models["simulator"], options["simulator"], config.simulator.persona_style, mode=config.simulator.mode
@@ -1162,10 +1173,13 @@ async def _converse(
     transcript: CallTranscript,
     clock: _CallClock,
     voice: Optional[_VoiceSession] = None,
+    simulator: Any = None,
 ) -> None:
     """Start the adapter and hold the conversation (SPEC.md sections 9, 10, and 14); turns go into
     ``transcript``. With ``voice`` (voice mode) the user's text is sent with its TTS audio and the
-    agent's audio is transcribed; otherwise the text-mode turn times apply."""
+    agent's audio is transcribed; otherwise the text-mode turn times apply. ``simulator`` replaces the
+    run's simulated caller for this scenario (a replayed production call)."""
+    caller = simulator if simulator is not None else setup.simulator
     await adapter.start(scenario)
     clock.restart()
     if setup.config_prompt is not None:
@@ -1192,7 +1206,7 @@ async def _converse(
 
     user_turns = 0
     while user_turns < scenario.max_turns:
-        text = await setup.simulator.user_turn(scenario, summary, turns)
+        text = await caller.user_turn(scenario, summary, turns)
         if text is None:   # <END_CALL>
             break
         audio: Optional[bytes] = None   # what the agent hears (noisy with noise simulation)
@@ -1386,6 +1400,12 @@ async def _run_scenario(
     error: Optional[str] = None
     adapter: Optional[AgentInterface] = None
     voice: Optional[_VoiceSession] = None
+    replay = None   # production datasets, replay mode: the recorded caller (impulse_evals.datasets.replay)
+    if scenario.replay is not None:
+        from impulse_evals.datasets.replay import ReplaySimulator
+
+        replay = ReplaySimulator(scenario, setup.fit_checker)
+    origin = scenario.origin()
     try:
         if setup.voice is not None and setup.files is not None:
             voice = _VoiceSession(
@@ -1399,7 +1419,7 @@ async def _run_scenario(
                 noise_resampled=setup.noise_resampled,
             )
         adapter = factory(config)
-        await _converse(adapter, scenario, setup, transcript, clock, voice)
+        await _converse(adapter, scenario, setup, transcript, clock, voice, simulator=replay)
     except ConfigError:
         if adapter is not None:
             await _close_quietly(adapter)
@@ -1460,6 +1480,22 @@ async def _run_scenario(
             passed=False,
             error=error,
             inject_events=inject_events,
+            origin=origin,
+        )
+        return _Outcome(result=result, adapter_warnings=adapter_warnings, voice_warnings=voice_warnings)
+
+    if replay is not None and replay.diverged is not None:
+        # A diverged replay is not evaluated: judging a cut-off call would create false alarms. It is
+        # its own outcome, never a pass or a failure (models.is_diverged).
+        result = ScenarioResult(
+            scenario_name=scenario.name,
+            transcript=transcript,
+            assertion_results=[],
+            metric_results=[],
+            passed=False,
+            inject_events=inject_events,
+            origin=origin,
+            diverged=setup.redact(replay.diverged),
         )
         return _Outcome(result=result, adapter_warnings=adapter_warnings, voice_warnings=voice_warnings)
 
@@ -1487,6 +1523,7 @@ async def _run_scenario(
         passed=False,
         error=error,
         inject_events=inject_events,
+        origin=origin,
     )
     result.passed = compute_passed(result)
     return _Outcome(
@@ -1606,6 +1643,9 @@ def _assemble(
 ) -> RunResult:
     total = len(scenario_results)
     passed = sum(1 for result in scenario_results if result.passed)
+    # A diverged replay is neither passed nor failed: out of the counts, the pass rate and the cohorts.
+    diverged = sum(1 for result in scenario_results if is_diverged(result))
+    judged = [result for result in scenario_results if not is_diverged(result)]
     voice = config.voice_config if voice_mode else None
     return RunResult(
         run_id=run_id,
@@ -1619,10 +1659,10 @@ def _assemble(
         stt_provider=voice.stt.provider if voice is not None else None,
         total_scenarios=total,
         passed=passed,
-        failed=total - passed,
-        overall_pass_rate=passed / total if total else 0.0,
+        failed=total - passed - diverged,
+        overall_pass_rate=passed / (total - diverged) if total - diverged else 0.0,
         scenario_results=scenario_results,
-        cohorts=build_cohorts(scenario_results),
+        cohorts=build_cohorts(judged),
         critical_failures=[
             score
             for result in scenario_results
@@ -1632,6 +1672,7 @@ def _assemble(
         metric_summary=build_metric_summary(scenario_results),
         latency_profile=build_latency_profile(scenario_results, is_real_audio=voice_mode),
         warnings=warnings.as_list(redactor),
+        diverged=diverged,
     )
 
 

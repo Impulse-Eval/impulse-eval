@@ -270,9 +270,15 @@ def compare_runs(run_a: RunResult, run_b: RunResult) -> CompareResult:
     critical_regressions: list[str] = []
     check_regressions: list[ScenarioDiff] = []
     high_regressions: list[str] = []
+    diverged: list[str] = []
     for name, result_a in scenarios_a.items():
         result_b = scenarios_b.get(name)
         if result_b is None:
+            continue
+        if result_a.diverged is not None or result_b.diverged is not None:
+            # A diverged replay (production datasets) is neither a pass nor a failure: never compared,
+            # so it can be no regression, improvement or critical regression.
+            diverged.append(name)
             continue
         diff = diff_scenario(result_a, result_b)
         if diff.status_change == "pass->fail":
@@ -306,4 +312,5 @@ def compare_runs(run_a: RunResult, run_b: RunResult) -> CompareResult:
         critical_regressions=critical_regressions,
         check_regressions=check_regressions,
         high_regressions=high_regressions,
+        diverged_scenarios=diverged,
     )

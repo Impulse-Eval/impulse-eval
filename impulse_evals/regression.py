@@ -57,15 +57,11 @@ import yaml
 from pydantic import ValidationError
 
 from impulse_evals.assertions.base import KNOWN_ASSERTION_IDS
-from impulse_evals.config import ConfigError, check_scenarios
+from impulse_evals.datasets.extract import complete_scenario, parse_single_scenario, validation_errors
 from impulse_evals.generator import (
-    InvalidAnswer,
-    complete_with_retry,
     header_comment,
-    load_answer_yaml,
     redact_values,
     scenario_mapping,
-    strip_fence,
 )
 from impulse_evals.metrics.base import DEFAULT_UNIVERSAL_METRICS, KNOWN_METRIC_IDS
 from impulse_evals.models import Scenario, ScenarioResult
@@ -183,13 +179,7 @@ def build_regression_prompt(result: ScenarioResult) -> str:
 
 def _validation_errors(exc: ValidationError) -> str:
     """Every pydantic error as ``location: message`` (input values are never shown)."""
-    parts = []
-    for error in exc.errors(include_url=False, include_context=False, include_input=False):
-        location = ""
-        for part in error["loc"]:
-            location += f"[{part}]" if isinstance(part, int) else (f".{part}" if location else str(part))
-        parts.append(f"{location}: {error['msg']}" if location else str(error["msg"]))
-    return "; ".join(parts)
+    return validation_errors(exc)
 
 
 def _with_failed_checks(scenario: Scenario, result: ScenarioResult) -> Scenario:
@@ -230,36 +220,17 @@ def parse_regression_scenario(
     """The one scenario in an LLM answer, validated; raises ``InvalidAnswer`` with the error to append
     to the retry request. On success the unknown-domain warning (the domain is rewritten to
     ``general``, as by ``load_config``) is appended to ``warnings`` when given."""
-    body = strip_fence((text or "").strip()).strip()
-    if not body:
-        raise InvalidAnswer("the answer was empty")
-    data = load_answer_yaml(body)   # YAML, ValueError and RecursionError failures: InvalidAnswer (retried)
-    if isinstance(data, Mapping) and isinstance(data.get("scenarios"), list):
-        data = data["scenarios"]
-    if isinstance(data, list):
-        if len(data) != 1:
-            raise InvalidAnswer(f"the answer must hold exactly one scenario, not {len(data)}")
-        data = data[0]
-    if not isinstance(data, Mapping):
-        raise InvalidAnswer("the answer must be one scenario: a YAML mapping of Scenario fields")
-    fields = {key: value for key, value in data.items() if key not in DROPPED_FIELDS}
-    if not isinstance(fields.get("name"), str) or not fields["name"].strip():
-        fields["name"] = f"{result.scenario_name}_regression"
-    # The stored call's language and accent, never the model's (SPEC.md section 15).
-    fields["language"] = result.transcript.language
-    fields["accent"] = result.transcript.accent
-    try:
-        scenario = Scenario.model_validate(fields)
-    except ValidationError as exc:
-        raise InvalidAnswer(f"the scenario does not validate: {_validation_errors(exc)}") from None
-    scenario = _with_failed_checks(scenario, result)
-    try:
-        found = check_scenarios([scenario])   # config.yaml rules; an unknown domain becomes general
-    except ConfigError as exc:
-        raise InvalidAnswer(str(exc).replace("scenarios[0].", "", 1)) from None
-    if warnings is not None:
-        warnings.extend(found)
-    return scenario
+    # The shared failed-call engine (impulse_evals.datasets.extract), also used by
+    # impulse dataset to-scenarios. A non-string or blank name gets the default.
+    return parse_single_scenario(
+        text,
+        # The stored call's language and accent, never the model's (SPEC.md section 15).
+        fixed={"language": result.transcript.language, "accent": result.transcript.accent},
+        defaults={"name": f"{result.scenario_name}_regression"},
+        dropped=DROPPED_FIELDS,
+        finish=lambda scenario: _with_failed_checks(scenario, result),
+        warnings=warnings,
+    )
 
 
 async def convert_failure(
@@ -276,7 +247,9 @@ async def convert_failure(
     def parse(answer: str) -> Scenario:
         return parse_regression_scenario(answer, result, warnings)
 
-    return await complete_with_retry(
+    # The shared failed-call engine (impulse_evals.datasets.extract): without a DatasetLLM it sends
+    # exactly what convert-failure always sent (one user message, the generator's retry rule).
+    return await complete_scenario(
         build_regression_prompt(result), parse, model=model, options=options, retry_note=RETRY_NOTE
     )
 

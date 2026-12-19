@@ -29,6 +29,8 @@ EXPECTED_FIELDS = {
         "opening_user_message", "expected_outcome", "key_terms", "code_switching", "assertions",
         "metrics", "inject_events", "seed", "expected_tool_calls", "forbidden_tool_calls",
         "noise",   # noise simulation (experimental, 0.1.0): superseded field set, see DECISIONS.md
+        # production datasets (Track A): all optional, None for generated / hand-written scenarios
+        "source", "dataset", "call_id", "failure_note", "failure_turn", "cluster", "replay",
     },
     "ScoreResult": {
         "rule_id", "regulation_ref", "result", "severity", "reason", "turn_index", "confidence",
@@ -49,12 +51,14 @@ EXPECTED_FIELDS = {
     "ScenarioResult": {
         "scenario_name", "transcript", "assertion_results", "metric_results", "passed", "error",
         "inject_events",
+        "origin", "diverged",   # production datasets (Track A)
     },
     "RunResult": {
         "run_id", "timestamp", "agent_entrypoint", "agent_type", "agent_domain", "judge_model",
         "voice_mode", "tts_provider", "stt_provider", "total_scenarios", "passed", "failed",
         "overall_pass_rate", "scenario_results", "cohorts", "critical_failures", "metric_summary",
         "latency_profile", "warnings",
+        "diverged",   # production datasets (Track A): replays that diverged
     },
     "ScenarioDiff": {"scenario_name", "status_change", "metric_deltas", "assertion_changes", "notes"},
     "CompareResult": {
@@ -62,6 +66,7 @@ EXPECTED_FIELDS = {
         "regressions", "improvements", "unchanged_pass", "unchanged_fail", "added_scenarios",
         "removed_scenarios", "metric_summary_deltas", "critical_regressions",
         "check_regressions", "high_regressions",
+        "diverged_scenarios",   # production datasets (Track A)
     },
 }
 
@@ -90,7 +95,7 @@ EXPECTED_REQUIRED = {
         "critical_failures", "metric_summary", "latency_profile",
     },
     "ScenarioDiff": {"scenario_name", "status_change", "metric_deltas", "assertion_changes", "notes"},
-    "CompareResult": EXPECTED_FIELDS["CompareResult"] - {"check_regressions", "high_regressions"},
+    "CompareResult": EXPECTED_FIELDS["CompareResult"] - {"check_regressions", "high_regressions", "diverged_scenarios"},
 }
 
 

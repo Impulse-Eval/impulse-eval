@@ -330,7 +330,7 @@ def _fail(message: str, code: int = 2) -> NoReturn:
     raise typer.Exit(code)
 
 
-_STATUS_COLORS = {"PASS": "green", "FAIL": "red", "INFO": "cyan", "SKIP": "yellow"}
+_STATUS_COLORS = {"PASS": "green", "FAIL": "red", "INFO": "cyan", "SKIP": "yellow", "DIVERGED": "yellow"}
 
 
 def _status(word: str) -> str:
@@ -520,6 +520,8 @@ def fail_on_reasons(run: RunResult, level: str) -> list[str]:
     reasons: list[str] = []
     for result in run.scenario_results:
         name = result.scenario_name
+        if result.diverged is not None:   # a diverged replay is never a failure (production datasets)
+            continue
         if result.error is not None:
             reasons.append(f"{name}: scenario error: {result.error}")
             continue
@@ -611,16 +613,19 @@ def _scenario_line(result: Any, width: int) -> str:
     for metric in result.metric_results:
         if metric.label == "poor" and not metric.skipped and not metric.informational:
             details.append(f"{metric.metric_id} poor")
-    status = _status("PASS" if result.passed else "FAIL")
+    if result.diverged is not None:   # production datasets, replay mode: neither pass nor fail
+        details = [result.diverged]
+    status = _status("DIVERGED" if result.diverged is not None else ("PASS" if result.passed else "FAIL"))
     line = f"  {status}  {result.scenario_name.ljust(width)}"
     return (line + "  " + "; ".join(details)).rstrip() if details else line.rstrip()
 
 
 def _print_run_summary(run: RunResult, written: list[Path], *, dry_run: bool, already_printed: Iterable[str]) -> None:
     mode = "dry run" if dry_run else ("voice mode" if run.voice_mode else "text mode")
+    diverged = f", {run.diverged} diverged (not counted)" if run.diverged else ""
     _echo(
         f"Run {run.run_id} ({mode}): {run.total_scenarios} scenarios, {run.passed} passed, "
-        f"{run.failed} failed (pass rate {run.overall_pass_rate:.1%})"
+        f"{run.failed} failed{diverged} (pass rate {run.overall_pass_rate:.1%})"
     )
     width = max((len(result.scenario_name) for result in run.scenario_results), default=0)
     for result in run.scenario_results:
@@ -662,6 +667,10 @@ def run_command(
         bool,
         typer.Option("--embed-audio/--no-embed-audio", help="Embed WAV audio in report.html, or link the audio/ files."),
     ] = True,
+    sample: Annotated[
+        Optional[int],
+        typer.Option("--sample", min=1, help="Run at most N calls of each datasets: entry (the same calls every time)."),
+    ] = None,
 ) -> None:
     """Run the scenarios of CONFIG and write .impulse/runs/<run_id>/."""
     # config.toml first: its [keys] must be known before any config.yaml error is printed.
@@ -678,6 +687,12 @@ def run_command(
     # the variables Impulse's own key tables and name endings point to (SPEC.md sections 8.1 and 17).
     for key in static_key_values() if dry_run else runner.resolved_role_keys(cfg, toml):
         _SECRETS.learn(key)
+    # Production datasets: the datasets: entries become scenarios (imported and redacted locally first).
+    from impulse_evals import cli_datasets
+
+    expansion = cli_datasets.expand_for_run(cfg, sample=sample, dry_run=dry_run)
+    if dry_run:
+        cli_datasets.print_dry_run_estimate(expansion, voice_mode=cfg.voice_config is not None)
     show_notice = not dry_run and _privacy_notice_due()
     if show_notice:   # before the runner sends anything
         _echo(PRIVACY_NOTICE)
@@ -792,6 +807,8 @@ def _print_compare(compare: Any, written: list[Path], notes: Iterable[str] = ())
         _echo("No critical regressions.")
     if compare.high_regressions:
         _echo(f"High regressions: {', '.join(compare.high_regressions)}")
+    if compare.diverged_scenarios:
+        _echo(f"Diverged replays (not compared, never a regression): {', '.join(compare.diverged_scenarios)}")
     for note in notes:   # compare.dry_run_notes: one per dry run, run A first
         _echo(f"Note: {note}")
     for path in written:
@@ -1840,6 +1857,10 @@ def generate_command(
         bool,
         typer.Option("--voice-mode", help="Offer the voice metric list; every scenario gets VOICE-001, VOICE-003, VOICE-005."),
     ] = False,
+    dataset: Annotated[
+        Optional[list[str]],
+        typer.Option("--dataset", help="An imported dataset whose production tests the model must not duplicate (repeatable)."),
+    ] = None,
 ) -> None:
     """Generate test scenarios from an agent's system prompt with the primary model."""
     from impulse_evals import generator
@@ -1853,6 +1874,9 @@ def generate_command(
     if unknown_warning is not None:
         _echo(f"Warning: {unknown_warning}")
     model, options = _generate_model(toml)
+    from impulse_evals.cli_datasets import existing_dataset_tests   # production datasets
+
+    existing = existing_dataset_tests(dataset or [])
 
     # Domain guard: warn on a mismatch; ask only on a terminal without --yes (no TTY behaves as --yes).
     detected = generator.domain_mismatch(system_prompt, domain)
@@ -1875,6 +1899,7 @@ def generate_command(
                 voice_mode=voice_mode,
                 model=model,
                 options=options,
+                **({"existing": existing} if existing else {}),
             )
         )
     except generator.GenerationError as exc:
@@ -2036,6 +2061,11 @@ def calibrate_command(
     for warning in judge.get_warnings():
         _echo(f"Warning: {_redact(warning)}")
 
+
+# Production datasets (impulse dataset ...): registered last, the module uses the helpers above.
+from impulse_evals import cli_datasets as _cli_datasets  # noqa: E402
+
+_cli_datasets.register(app)
 
 if __name__ == "__main__":
     app()
