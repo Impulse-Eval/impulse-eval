@@ -2209,5 +2209,10 @@ models_app = typer.Typer(
 models_app.command("hf")(_guarded(hf_models_command))
 app.add_typer(models_app, name="models")
 
+# Track D, Step 27: impulse serve (the self-hosted API; FastAPI is imported only when it runs).
+from impulse_evals import cli_serve as _cli_serve  # noqa: E402
+
+_cli_serve.register(app)
+
 if __name__ == "__main__":
     app()
