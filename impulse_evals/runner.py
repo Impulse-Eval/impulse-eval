@@ -349,6 +349,15 @@ def _config_redactor(config: ProjectConfig, toml: Optional[TomlConfig]) -> _Reda
             if token:
                 values.append(token.strip())
         values.extend(url_credentials(agent.realtime.url))
+    # Track B, Step 14: HF_TOKEN (no *_API_KEY ending) whenever a role uses Hugging Face, the token
+    # `hf auth login` stored when a voice role does, and the voice endpoint URLs' credentials.
+    from impulse_evals.hf.config import hf_redaction_names, hf_redaction_values
+
+    names.extend(hf_redaction_names(config))   # never raises (fails closed to HF_TOKEN)
+    values.extend(hf_redaction_values(config, toml))
+    if config.voice_config is not None:
+        for block in (config.voice_config.tts, config.voice_config.stt):
+            values.extend(url_credentials(getattr(block, "endpoint_url", None)))
     return _Redactor(
         toml=toml,
         names=tuple(dict.fromkeys(n.strip() for n in names if isinstance(n, str) and n.strip())),
@@ -1730,6 +1739,11 @@ async def run(
         warnings.extend(outcome.adapter_warnings)
         warnings.extend(outcome.voice_warnings)   # Impulse's own STT failures, one per failed turn
     warnings.extend(setup.judge.get_warnings())
+    # Track B, Step 14: which model and route served each role (only when a role uses Hugging Face).
+    from impulse_evals.hf.report import model_note
+
+    with contextlib.suppress(Exception):   # a note never costs the finished run
+        warnings.add(model_note(config, toml, setup.judge_model, setup.voice))
     if any(
         metric.metric_id == ROUND_TRIP_METRIC and metric.label == "poor" and not metric.skipped
         for outcome in outcomes

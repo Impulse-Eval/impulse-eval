@@ -692,6 +692,10 @@ def run_command(
     # The runner already printed the Pipecat concurrency message (and the inject_events notes).
     _print_run_summary(result, written, dry_run=dry_run, already_printed=[runner.PIPECAT_CONCURRENCY_MESSAGE])
     if dry_run:
+        from impulse_evals.hf.report import dry_run_lines   # Track B, Step 14: hosted HF calls per role
+
+        for line in dry_run_lines(cfg, toml):
+            _echo(_redact(line))
         _echo("Dry run: --fail-on is not applied.")
         return
     reasons = fail_on_reasons(result, fail_on_value)
@@ -1213,7 +1217,9 @@ async def _voice_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
     audio: Optional[bytes] = None
     try:
         tts = get_tts_provider(voice, toml=toml)
-        if voice.tts.provider == "local_hf":
+        if voice.tts.provider == "huggingface":   # Track B: no paid call, no download; see the HF rows
+            rows.append(_Row("INFO", "voice TTS", "huggingface: model, route and token are checked in the HF rows"))
+        elif voice.tts.provider == "local_hf":
             model = tts.model_for(language)
             rows.append(_Row("PASS", "voice TTS", f"local_hf: 'local' extra installed; model {model} loads on the first run"))
         elif voice.tts.provider == "local_light":
@@ -1229,7 +1235,9 @@ async def _voice_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
         rows.append(_Row("FAIL", "voice TTS", _exception_text(exc)))
     try:
         stt = get_stt_provider(voice, toml=toml)
-        if voice.stt.provider == "local_hf":
+        if voice.stt.provider == "huggingface":   # Track B: no paid call, no download; see the HF rows
+            rows.append(_Row("INFO", "voice STT", "huggingface: model, route and token are checked in the HF rows"))
+        elif voice.stt.provider == "local_hf":
             model = stt.model_id()
             rows.append(_Row("PASS", "voice STT", f"local_hf: 'local' extra installed; model {model} loads on the first run"))
         elif voice.stt.provider == "local_light":
@@ -1392,6 +1400,9 @@ def doctor_command(
         rows.extend(asyncio.run(_agent_rows(cfg, toml)))
         rows.extend(asyncio.run(_voice_rows(cfg, toml)))
         rows.extend(_noise_rows(cfg))
+        from impulse_evals.hf.doctor import hf_doctor_rows   # Track B, Steps 13-14
+
+        rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in hf_doctor_rows(cfg, toml))
 
     _echo("impulse doctor")
     _print_rows(rows)
@@ -2041,6 +2052,22 @@ def calibrate_command(
     _print_calibration(directory, result)
     for warning in judge.get_warnings():
         _echo(f"Warning: {_redact(warning)}")
+
+
+# ------------------------------------------------------------------------------------------------
+# impulse models (Track B, Step 14): model discovery; `impulse models hf --task llm|stt|tts`
+# ------------------------------------------------------------------------------------------------
+
+from impulse_evals.hf.models_cli import hf_models_command  # noqa: E402 - light: typer, httpx, config
+
+models_app = typer.Typer(
+    name="models",
+    help="Find models for each role (Hugging Face Hub).",
+    no_args_is_help=True,
+    add_completion=False,
+)
+models_app.command("hf")(_guarded(hf_models_command))
+app.add_typer(models_app, name="models")
 
 
 if __name__ == "__main__":

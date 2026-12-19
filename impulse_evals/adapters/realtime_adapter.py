@@ -263,11 +263,18 @@ class _Turn:
     first_text_at: Optional[float] = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     seen_call_ids: set[str] = field(default_factory=set)
-    pending_outputs: list[tuple[str, str]] = field(default_factory=list)   # (call_id, output) of this response
+    pending_outputs: list[tuple[str, str, bool]] = field(default_factory=list)   # (call_id, output, own response)
+    own_output: bool = False                 # text or audio of this turn's own responses arrived
     heard: list[str] = field(default_factory=list)
     tool_rounds: int = 0
     statuses: list[str] = field(default_factory=list)
     unnamed: int = 0
+    # Which responses answer THIS turn's input: one created after the input was fully sent (or after
+    # Impulse's own response.create). Others (a greeting still streaming, a server VAD response that
+    # fired in a pause of the caller's audio) are pre-turn output and never end the turn.
+    input_done_at: Optional[float] = None
+    own: set[str] = field(default_factory=set)
+    foreign: set[str] = field(default_factory=set)
 
     def has_content(self) -> bool:
         text = " ".join(list(self.pre_items.values()) + list(self.items.values())).strip()
@@ -385,6 +392,8 @@ class RealtimeAdapter(AgentInterface):
         else:   # the outbound opener: the agent speaks first
             turn.started = time.perf_counter()
             await self._send({"type": "response.create"})
+        if turn.input_done_at is None:
+            turn.input_done_at = turn.started
         return await self._collect(turn)
 
     async def close(self) -> None:
@@ -487,27 +496,41 @@ class RealtimeAdapter(AgentInterface):
         speech_end = _is_speech(pcm)   # samples
         chunk_bytes = max(2, int(rate * settings.chunk_ms / 1000) * 2)
         chunk_s = settings.chunk_ms / 1000.0
+        chunk_samples = chunk_bytes // 2
         began = time.perf_counter()
-        for offset in range(0, len(pcm), chunk_bytes):
-            await self._append(pcm[offset:offset + chunk_bytes])
+        sent = 0   # chunks sent so far (speech and silence), for the absolute pacing schedule
+
+        async def pace() -> None:
+            # An absolute schedule (began + n * chunk_s): timer granularity (about 15.6 ms on Windows)
+            # never accumulates over a long utterance.
             if settings.realtime_pacing:
-                await asyncio.sleep(chunk_s)
-        if settings.realtime_pacing:
-            # The caller stopped speaking at the last loud sample: that moment, as the server heard it.
-            turn.started = began + speech_end / float(rate)
-        else:
+                await asyncio.sleep(max(0.0, began + sent * chunk_s - time.perf_counter()))
+
+        for index, offset in enumerate(range(0, len(pcm), chunk_bytes)):
+            sent_at = time.perf_counter()
+            await self._append(pcm[offset:offset + chunk_bytes])
+            if speech_end and index * chunk_samples < speech_end <= (index + 1) * chunk_samples:
+                # The caller stopped speaking inside this chunk: its send time plus the offset.
+                turn.started = sent_at + (speech_end - index * chunk_samples) / float(rate)
+            sent += 1
+            await pace()
+        if turn.started is None or not settings.realtime_pacing:
             turn.started = time.perf_counter()
         if settings.turn_detection == "manual":
             await self._send({"type": "input_audio_buffer.commit"})
             await self._send({"type": "response.create"})
             if not settings.realtime_pacing:
                 turn.started = time.perf_counter()
+            turn.input_done_at = time.perf_counter()
             return
         silence = b"\x00" * chunk_bytes
         for _ in range(math.ceil(settings.trailing_silence_ms / max(1, settings.chunk_ms))):
             await self._append(silence)
-            if settings.realtime_pacing:
-                await asyncio.sleep(chunk_s)
+            sent += 1
+            await pace()
+        # A response the server's VAD starts during the trailing silence answers this input; one
+        # created while the caller's own audio was still going out does not.
+        turn.input_done_at = turn.started
 
     async def _append(self, pcm: bytes) -> None:
         await self._send({"type": "input_audio_buffer.append", "audio": base64.b64encode(pcm).decode("ascii")})
@@ -526,13 +549,13 @@ class RealtimeAdapter(AgentInterface):
             if event.closed:
                 self._conn.push_back(event)   # handled by the turn itself
                 break
+            data = event.data or {}
+            self._owns(turn, data, event.arrival_s)   # registers its response as not this turn's
             try:
-                self._handle(turn, event.data or {}, event.arrival_s, pre=True)
+                self._handle(turn, data, event.arrival_s, pre=True)
             except RealtimeTurnError as exc:
                 self._warn(f"realtime: the server reported an error between turns: {exc}")
-        for call_id, output in turn.pending_outputs:
-            await self._send(_tool_output_event(call_id, output))
-        turn.pending_outputs.clear()
+        await self._send_outputs(turn, own=False)
 
     async def _collect(self, turn: _Turn) -> AgentReply:
         assert self._conn is not None
@@ -554,28 +577,63 @@ class RealtimeAdapter(AgentInterface):
             if await self._handle_async(turn, event.data or {}, event.arrival_s):
                 return self._reply(turn, event.arrival_s)
 
+    async def _send_outputs(self, turn: _Turn, *, own: bool) -> None:
+        """Answer the pending tool calls of this turn's own responses (``own``) or of others."""
+        keep = []
+        for call_id, output, owned in turn.pending_outputs:
+            if owned == own:
+                await self._send(_tool_output_event(call_id, output))
+            else:
+                keep.append((call_id, output, owned))
+        turn.pending_outputs = keep
+
     async def _handle_async(self, turn: _Turn, data: dict, arrival: float) -> bool:
         """``_handle`` plus the tool round trip it may ask for. True when the turn is complete."""
-        result = self._handle(turn, data, arrival, pre=False)
+        result = self._handle(turn, data, arrival, pre=not self._owns(turn, data, arrival))
+        if result == "foreign_tools":   # a response that does not answer this input called tools
+            await self._send_outputs(turn, own=False)
+            return False
         if result != "tools":
             return bool(result)
+        await self._send_outputs(turn, own=True)   # every call gets its output, also at the limit
         if turn.tool_rounds >= self._settings.max_tool_rounds:
-            for call_id, output in turn.pending_outputs:   # every call still gets its output
-                await self._send(_tool_output_event(call_id, output))
-            turn.pending_outputs.clear()
             self._warn(TOOL_ROUNDS_WARNING.format(rounds=self._settings.max_tool_rounds))
             return True
-        for call_id, output in turn.pending_outputs:
-            await self._send(_tool_output_event(call_id, output))
-        turn.pending_outputs.clear()
         turn.tool_rounds += 1
         self._tool_rounds += 1
         await self._send({"type": "response.create"})
         return False
 
+    @staticmethod
+    def _response_id(data: Mapping[str, Any]) -> Optional[str]:
+        response = data.get("response")
+        rid = response.get("id") if isinstance(response, Mapping) else data.get("response_id")
+        return rid if isinstance(rid, str) and rid else None
+
+    def _owns(self, turn: _Turn, data: Mapping[str, Any], arrival: float) -> bool:
+        """True when a ``response.*`` event belongs to a response that answers this turn's input: one
+        created after the input was fully sent (or after Impulse's own ``response.create``). Events
+        of other kinds always belong to the turn."""
+        kind = str(data.get("type") or "")
+        if not kind.startswith("response."):
+            return True
+        rid = self._response_id(data)
+        after_input = turn.input_done_at is not None and arrival >= turn.input_done_at
+        if kind == "response.created":
+            if rid is not None:
+                (turn.own if after_input else turn.foreign).add(rid)
+            return after_input
+        if rid is not None and rid in turn.own:
+            return True
+        if rid is not None and rid in turn.foreign:
+            return False
+        return after_input
+
     def _handle(self, turn: _Turn, data: dict, arrival: float, *, pre: bool) -> Any:
         """Apply one server event to ``turn``. Returns True (turn complete), "tools" (a response with
-        tool calls finished: answer them), or False. Pre-turn events never complete the turn."""
+        tool calls finished: answer them), "foreign_tools" (a response that does not answer this input
+        finished with tool calls: answer them, no follow-up), or False. ``pre`` events (read before the
+        input went out, or of a response created before it) never complete the turn."""
         kind = data.get("type")
         items = turn.pre_items if pre else turn.items
         if kind in ("response.output_audio.delta", "response.audio.delta"):
@@ -583,6 +641,7 @@ class RealtimeAdapter(AgentInterface):
                 chunk = _b64(data.get("delta"))
                 if chunk:
                     turn.audio.extend(chunk)
+                    turn.own_output = True
                     if turn.first_output_at is None:
                         turn.first_output_at = arrival
         elif kind in (
@@ -595,8 +654,10 @@ class RealtimeAdapter(AgentInterface):
             if isinstance(delta, str) and delta:
                 key = self._item_key(turn, data)
                 items[key] = items.get(key, "") + delta
-                if not pre and turn.first_text_at is None:
-                    turn.first_text_at = arrival
+                if not pre:
+                    turn.own_output = True
+                    if turn.first_text_at is None:
+                        turn.first_text_at = arrival
         elif kind in (
             "response.output_audio_transcript.done",
             "response.audio_transcript.done",
@@ -606,13 +667,17 @@ class RealtimeAdapter(AgentInterface):
             final = data.get("transcript") if "transcript" in data else data.get("text")
             if isinstance(final, str):
                 items[self._item_key(turn, data)] = final
-                if final and not pre and turn.first_text_at is None:
-                    turn.first_text_at = arrival
+                if final and not pre:
+                    turn.own_output = True
+                    if turn.first_text_at is None:
+                        turn.first_text_at = arrival
         elif kind == "response.function_call_arguments.done":
-            self._tool_call(turn, data.get("call_id"), data.get("name"), data.get("arguments"))
+            self._tool_call(turn, data.get("call_id"), data.get("name"), data.get("arguments"), own=not pre)
         elif kind == "conversation.item.input_audio_transcription.completed":
+            # What the server heard: kept for the turn whose input it is (one that arrives after the
+            # turn ended is lost; known limitation, the agent's reply is unaffected).
             transcript = data.get("transcript")
-            if not pre and isinstance(transcript, str) and transcript.strip():
+            if turn.input_done_at is not None and isinstance(transcript, str) and transcript.strip():
                 turn.heard.append(transcript.strip())
         elif kind == "error":
             raise RealtimeTurnError(
@@ -630,12 +695,12 @@ class RealtimeAdapter(AgentInterface):
         # Calls listed only in response.output (no arguments.done event seen) are recorded too.
         for item in response.get("output") or []:
             if isinstance(item, Mapping) and item.get("type") == "function_call":
-                self._tool_call(turn, item.get("call_id"), item.get("name"), item.get("arguments"))
+                self._tool_call(turn, item.get("call_id"), item.get("name"), item.get("arguments"), own=not pre)
         self._statuses.append(status)
         turn.statuses.append(status)
-        if pre:
-            return False   # pre-turn tool calls are answered by send() before the input goes out
-        if turn.pending_outputs:
+        if pre:   # never ends the turn; its tool calls are answered without a follow-up response
+            return "foreign_tools" if any(not owned for _, _, owned in turn.pending_outputs) else False
+        if any(owned for _, _, owned in turn.pending_outputs):
             return "tools"
         if status == "failed":
             error = details.get("error") if isinstance(details.get("error"), Mapping) else {}
@@ -644,14 +709,14 @@ class RealtimeAdapter(AgentInterface):
                 RESPONSE_FAILED_ERROR.format(message=self._excerpt(str(message))),
                 reply=self._reply(turn, arrival) if turn.has_content() else None,
             )
-        if status == "cancelled" and not turn.has_content():
+        if status == "cancelled" and not turn.own_output and not turn.tool_calls:
             return False   # e.g. the server's turn detection fired early: it answers again
         if status == "incomplete":
             self._incomplete += 1
             self._warn(INCOMPLETE_WARNING.format(reason=details.get("reason") or "no reason given"))
         return True
 
-    def _tool_call(self, turn: _Turn, call_id: Any, name: Any, arguments: Any) -> None:
+    def _tool_call(self, turn: _Turn, call_id: Any, name: Any, arguments: Any, *, own: bool = True) -> None:
         call_key = call_id if isinstance(call_id, str) and call_id else None
         if call_key is not None and call_key in turn.seen_call_ids:
             return
@@ -678,7 +743,7 @@ class RealtimeAdapter(AgentInterface):
         turn.tool_calls.append(call)
         if call_key is not None:
             turn.seen_call_ids.add(call_key)
-            turn.pending_outputs.append((call_key, output_text))
+            turn.pending_outputs.append((call_key, output_text, own))
 
     def _item_key(self, turn: _Turn, data: dict) -> str:
         item_id = data.get("item_id")

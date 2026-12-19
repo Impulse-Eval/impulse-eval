@@ -51,5 +51,17 @@ Hugging Face Inference Providers and Hub API:
 - https://huggingface.co/docs/huggingface_hub/guides/inference : `InferenceClient(provider=..., model=..., api_key|token=..., timeout=..., bill_to=...)`; `provider="auto"` picks the first provider by the user's order in https://hf.co/settings/inference-providers; a URL as `model` targets an Inference Endpoint (URL and provider are mutually exclusive); `InferenceTimeoutError` on timeout. Method signatures were read from the installed `huggingface_hub` source (see PROGRESS-b.md).
 - LiteLLM, https://docs.litellm.ai/docs/providers/huggingface : `huggingface/<provider>/<org>/<model>` (provider optional), token from `HF_TOKEN`; dedicated endpoints with `model: huggingface/tgi` plus `api_base: https://<endpoint>.endpoints.huggingface.cloud/v1/`.
 
+Read from installed sources (venv, 2026-12-20):
+- `huggingface_hub` 2.8.0 `inference/_client.py`: `InferenceClient(model=None, *, provider=None, token=None,
+  timeout=None, headers=None, cookies=None, bill_to=None, base_url=None, api_key=None)`;
+  `automatic_speech_recognition(audio, *, model=None, extra_body=None) -> AutomaticSpeechRecognitionOutput`
+  (`.text`, `.chunks`); `text_to_speech(text, *, model=None, ..., extra_body=None) -> bytes`. Errors:
+  `InferenceTimeoutError`, `HfHubHTTPError`. `hf_api.InferenceProviderMapping` (provider, providerId,
+  status `live|staging|error`, task). `huggingface_hub` is installed with LiteLLM (a LiteLLM requirement).
+- LiteLLM 1.114.2: `litellm/main.py` Hugging Face chat key = `api_key or litellm.huggingface_key or
+  HF_TOKEN or HUGGINGFACE_API_KEY`; `validate_environment` names `HUGGINGFACE_API_KEY` only, which made
+  Impulse ask for the wrong variable (fixed in Step 13). `llms/huggingface/chat/transformation.py`: router
+  `https://router.huggingface.co/v1/chat/completions`, provider routes, and a Hub provider-mapping lookup.
+
 Not confirmed (built against our own documented format, TODO in code, ROADMAP entry in `changes/b.md`):
 - Whether the HF speech-to-speech server honours `audio.output.voice` for Qwen3-TTS presets (the README lists voice in `session.update` but not the accepted names). Impulse passes `voice` through unchanged when set.

@@ -48,8 +48,9 @@ CUSTOM_STT_KEY = "custom-stt-token-55aa66bb77cc"
 CUSTOM_TTS_KEY = "custom-tts-token-11dd22ee33ff"
 
 KEY_VARS = ("DEEPGRAM_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "MY_STT_TOKEN", "MY_TTS_TOKEN")
-PROVIDERS = ("local_hf", "local_light", "openai_compatible", "impulse_hosted", "litellm")
-PROVIDERS_TEXT = "local_hf, local_light, openai_compatible, impulse_hosted, litellm"
+# Track B, Step 14 appended "huggingface" (the Hugging Face voice provider).
+PROVIDERS = ("local_hf", "local_light", "openai_compatible", "impulse_hosted", "litellm", "huggingface")
+PROVIDERS_TEXT = "local_hf, local_light, openai_compatible, impulse_hosted, litellm, huggingface"
 KEY_HINT = "set the environment variable or add it to [keys] in .impulse/config.toml"
 VOICE_EXTRA_MISSING = (
     "audio that is not WAV needs the 'voice' extra (pydub, plus ffmpeg for most formats) to be "

@@ -107,7 +107,7 @@ def test_examples_realtime_configs_load(impulse_project):
     from conftest import REPO_ROOT
     from impulse_evals.config import load_config
 
-    for name in ("config.yaml",):
+    for name in ("config.yaml", "config.fully-hf.yaml"):
         cfg = load_config(REPO_ROOT / "examples" / "realtime_hf" / name)
         assert cfg.agent.adapter == "realtime"
         assert cfg.agent.realtime.url == "ws://localhost:8765/v1/realtime"
@@ -551,6 +551,76 @@ async def test_pre_turn_output_is_added_to_the_next_reply(impulse_project):
         reply = await adapter.send("hello", None)
         await adapter.close()
     assert reply.text == "Welcome to Acme. How can I help?"
+
+
+class _ScriptedConnection:
+    """A Connection whose server events are scripted per client event type, with chosen arrival times
+    (to place a stale response before the input was sent)."""
+
+    def __init__(self, script):
+        import asyncio
+
+        self.script = script
+        self.sent = []
+        self.queue = asyncio.Queue()
+        self.front = []
+
+    async def connect(self, url, headers, open_timeout):
+        await self._emit("connect")
+
+    async def send(self, event):
+        self.sent.append(event)
+        await self._emit(event.get("type"))
+
+    async def _emit(self, kind):
+        import time
+
+        from impulse_evals.adapters.realtime_adapter import ServerEvent
+
+        for data, offset in self.script.pop(kind, []):
+            self.queue.put_nowait(ServerEvent(data=data, arrival_s=time.perf_counter() + offset))
+
+    async def recv(self):
+        return self.front.pop(0) if self.front else await self.queue.get()
+
+    def drain(self):
+        events, self.front = list(self.front), []
+        while not self.queue.empty():
+            events.append(self.queue.get_nowait())
+        return events
+
+    def push_back(self, event):
+        self.front.insert(0, event)
+
+    async def close(self):
+        pass
+
+
+@pytest.mark.asyncio
+async def test_a_response_created_before_the_input_never_ends_the_turn(impulse_project):
+    old, new = "resp_old", "resp_new"
+    script = {
+        "connect": [({"type": "session.created", "session": {"id": "s"}}, 0.0)],
+        "session.update": [({"type": "session.updated"}, 0.0)],
+        # Arrives with the input, but its response was created BEFORE the input went out (-5 s):
+        "response.create": [
+            ({"type": "response.created", "response": {"id": old}}, -5.0),
+            ({"type": "response.output_audio_transcript.done", "response_id": old, "item_id": "i1",
+              "transcript": "Welcome to Acme."}, 0.0),
+            ({"type": "response.done", "response": {"id": old, "status": "completed"}}, 0.0),
+            ({"type": "response.created", "response": {"id": new}}, 0.01),
+            ({"type": "response.output_audio_transcript.done", "response_id": new, "item_id": "i2",
+              "transcript": "Your order ships Friday."}, 0.02),
+            ({"type": "response.done", "response": {"id": new, "status": "completed"}}, 0.03),
+        ],
+    }
+    conn = _ScriptedConnection(script)
+    cfg = _config(impulse_project, _settings("ws://127.0.0.1:1/v1/realtime"))
+    adapter = _adapter(cfg, connection_factory=lambda: conn)
+    await adapter.start(_probe())
+    reply = await adapter.send("Where is my order?", None)
+    assert reply.text == "Welcome to Acme. Your order ships Friday."
+    assert adapter.get_metadata()["realtime"]["response_statuses"] == ["completed", "completed"]
 
 
 # ============================================================================================

@@ -95,11 +95,14 @@ class HubClient:
     def _redact(self, text: str) -> str:
         return redact(text, extra_values=[self._token] if self._token else [])
 
-    def _request(self, method: str, path: str, params: Optional[list[tuple[str, str]]] = None) -> httpx.Response:
+    def _request(
+        self, method: str, path: str, params: Optional[list[tuple[str, str]]] = None, *, follow: bool = False
+    ) -> httpx.Response:
         url = f"{hub_url()}{path}"
         error: Optional[HubError] = None
         try:
-            with httpx.Client(timeout=self._timeout, transport=self._transport, follow_redirects=False) as client:
+            # follow: a renamed repository answers with a redirect (httpx drops Authorization across hosts).
+            with httpx.Client(timeout=self._timeout, transport=self._transport, follow_redirects=follow) as client:
                 response = client.request(method, url, params=params, headers=self._headers())
         except httpx.TimeoutException:
             error = HubError("network", f"the Hugging Face Hub did not answer within {self._timeout:g} s ({hub_url()})")
@@ -114,9 +117,10 @@ class HubClient:
         cached = _read_cache(cache_path)
         if cached is not None:
             return cached
-        response = self._request("GET", path, params)
-        if response.status_code == 404:
-            raise HubError("not_found", "not found on the Hugging Face Hub", 404)
+        response = self._request("GET", path, params, follow=True)
+        if response.status_code == 404 or (response.status_code == 401 and not self._token):
+            # Without a token the Hub answers 401 for a private or missing repository.
+            raise HubError("not_found", "not found on the Hugging Face Hub (or private: no token was sent)", response.status_code)
         if response.status_code == 401:
             raise HubError("unauthorized", "the Hub refused the token (401): it is invalid or expired", 401)
         if response.status_code == 403:
@@ -132,7 +136,9 @@ class HubClient:
         return data
 
     def _cache_path(self, path: str, params: list[tuple[str, str]]) -> Path:
-        key = json.dumps([hub_url(), path, params, bool(self._token)], sort_keys=True)
+        # A token fingerprint (never the token): one token's private results are never served to another.
+        fingerprint = hashlib.sha256(self._token.encode("utf-8")).hexdigest()[:16] if self._token else ""
+        key = json.dumps([hub_url(), path, params, fingerprint], sort_keys=True)
         return CACHE_DIR / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:32] + ".json")
 
     # -- API ---------------------------------------------------------------------------------------

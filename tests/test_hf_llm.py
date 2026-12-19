@@ -50,6 +50,17 @@ def test_missing_hf_token_is_a_config_error_naming_it(impulse_project, monkeypat
     assert "HF_TOKEN" in str(info.value)
 
 
+def test_huggingface_api_key_still_works_when_hf_token_is_unset(impulse_project, monkeypatch):
+    from impulse_evals.config import api_key_for_role
+
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setenv("HUGGINGFACE_API_KEY", HF_SECRET)
+    cfg = impulse_project.load(_hf_project(impulse_project))
+    assert api_key_for_role(cfg, "primary") == HF_SECRET
+    monkeypatch.setenv("HF_TOKEN", "hf_other_token_value_123456")
+    assert api_key_for_role(cfg, "primary") == "hf_other_token_value_123456"   # HF_TOKEN wins
+
+
 def test_hf_token_from_config_toml(impulse_project, monkeypatch):
     from impulse_evals.config import api_key_for_role, load_project_toml
 

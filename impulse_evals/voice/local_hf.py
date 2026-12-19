@@ -373,6 +373,90 @@ class LocalHFSTT(STTProvider):
         return whisper_result(segments)
 
 
+ASR_TASK = "automatic-speech-recognition"
+
+
+class LocalHFPipelineSTT(STTProvider):
+    """Speech to text with a ``transformers`` ``automatic-speech-recognition`` pipeline, for any Hub
+    speech-to-text model that is not a faster-whisper (CTranslate2) model (Track B, Step 14: the local
+    route of the ``huggingface`` provider; the ``[hf-local]`` extra). Same loading, threading and error
+    rules as ``LocalHFSTT``: one pipeline per model id, cached, run in a worker thread; a load or
+    inference failure is a ``VoiceError`` so the runner keeps the turn.
+
+    Word timings come from ``return_timestamps="word"`` when the model supports it (Whisper-style
+    pipelines); other models give text only (VOICE-015 then skips). ``confidence`` is None."""
+
+    name = "local_hf"
+
+    def __init__(self, block: Any) -> None:
+        if not _is_importable("transformers"):
+            raise ConfigError(
+                "voice_config.stt.provider",
+                "the local speech-to-text route needs transformers: pip install \"impulse-evals[hf-local]\"",
+            )
+        self.block = block
+        self._pipelines: dict[str, Any] = {}
+        self._lock = threading.Lock()
+
+    def model_id(self) -> str:
+        return LocalHFSTT.model_id(self)   # type: ignore[arg-type]  # same rule and error text
+
+    def check_language(self, language: str) -> None:
+        self.model_id()
+
+    async def transcribe(self, audio: bytes, language: str) -> STTResult:
+        model = self.model_id()
+        return await asyncio.to_thread(self._transcribe, model, audio)
+
+    def _pipeline(self, model: str) -> Any:
+        pipeline = self._pipelines.get(model)
+        if pipeline is None:
+            transformers = _import("transformers", "stt")
+            try:
+                pipeline = transformers.pipeline(ASR_TASK, model=model, device=_tts_device(self.block.device))
+            except Exception as exc:
+                raise VoiceError(f"local_hf STT could not load model {model}: {type(exc).__name__}: {exc}") from exc
+            self._pipelines[model] = pipeline
+        return pipeline
+
+    def _transcribe(self, model: str, audio: bytes) -> STTResult:
+        samples = to_mono_16k(audio)
+        with self._lock:
+            pipeline = self._pipeline(model)
+            try:
+                try:
+                    output = pipeline({"raw": samples, "sampling_rate": 16000}, return_timestamps="word")
+                except (TypeError, ValueError):   # a model without word timestamps
+                    output = pipeline({"raw": samples, "sampling_rate": 16000})
+            except VoiceError:
+                raise
+            except Exception as exc:
+                raise VoiceError(f"local_hf STT failed with model {model}: {type(exc).__name__}: {exc}") from exc
+        return pipeline_result(output)
+
+
+def pipeline_result(output: Any) -> STTResult:
+    """``STTResult`` from a transformers ASR pipeline output (``{"text", "chunks": [{"text",
+    "timestamp": (start_s, end_s)}]}``): word timings from single-word chunks with both times."""
+    if isinstance(output, list):
+        output = output[0] if output else {}
+    text = output.get("text") if isinstance(output, dict) else None
+    if not isinstance(text, str):   # malformed output is an STT failure, never "the agent said nothing"
+        raise VoiceError("local_hf STT: the pipeline returned no text")
+    words: list[WordTiming] = []
+    for chunk in output.get("chunks") or []:
+        if not isinstance(chunk, dict):
+            continue
+        word = (chunk.get("text") or "").strip()
+        stamp = chunk.get("timestamp") or ()
+        start = _number(stamp[0]) if len(stamp) > 0 else None
+        end = _number(stamp[1]) if len(stamp) > 1 else None
+        if not word or " " in word or start is None or end is None:
+            continue
+        words.append(WordTiming(word=word, start_ms=round(start * 1000.0), end_ms=round(end * 1000.0), confidence=0.0))
+    return STTResult(text=text.strip(), confidence=None, words=words)
+
+
 # ------------------------------------------------------------------------------------------------
 # faster-whisper transcription, shared with ``local_light`` (same STTResult rules, same error text)
 # ------------------------------------------------------------------------------------------------

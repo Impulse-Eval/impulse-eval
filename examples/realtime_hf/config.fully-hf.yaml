@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every role on Hugging Face: the speech-to-speech pipeline is the agent under test, Inference Providers
+# serve the judge and the simulator, and Hugging Face models speak the caller and transcribe the agent.
+# NOT tested end to end; each part is tested on its own with mocked Hugging Face services.
+# Model ids below are examples: check the current names, prices and licences with
+#   impulse models hf --task llm | stt | tts
+# Small judges are weaker: keep a strong judge for release gates (docs/hugging-face.md).
+#
+# 1. Agent: pip install speech-to-speech; speech-to-speech serve   (ws://127.0.0.1:8765/v1/realtime)
+# 2. Impulse: pip install -e ".[realtime]"   (add [hf-local] for local voice routes)
+#    set HF_TOKEN (a fine-grained token with "Make calls to Inference Providers")
+# 3. impulse doctor examples/realtime_hf/config.fully-hf.yaml
+#    impulse run examples/realtime_hf/config.fully-hf.yaml --dry-run    (estimate of hosted calls)
+#    impulse run examples/realtime_hf/config.fully-hf.yaml --concurrency 1
+
+agent:
+  type: voice
+  adapter: realtime
+  system_prompt: "../system_prompt.txt"
+  realtime:
+    url: "ws://localhost:8765/v1/realtime"
+    turn_timeout_s: 60
+    trailing_silence_ms: 1200
+
+judge:
+  primary_model: "huggingface/together/deepseek-ai/DeepSeek-R1"       # example: a strong judge
+  fast_model: "huggingface/meta-llama/Llama-3.3-70B-Instruct"         # example: provider picked by Hugging Face
+
+simulator:
+  model: "huggingface/meta-llama/Llama-3.3-70B-Instruct"              # example
+  persona_style: realistic
+  mode: cascade
+
+voice_config:
+  stt:
+    provider: huggingface
+    model: openai/whisper-large-v3      # example: a strong speech-to-text model avoids false failures
+    route: auto                         # a provider that serves it, else endpoint_url, else local
+    hf_provider: auto
+    endpoint_url: null
+  tts:
+    provider: huggingface
+    model: hexgrad/Kokoro-82M           # example
+    route: auto
+    voice: null
+  timeout_s: 60
+
+scenarios:
+  - name: "hf_clinic_booking"
+    language: en-US
+    domain: healthcare
+    direction: inbound
+    max_turns: 6
+    persona: "patient who wants the earliest slot on Tuesday, gives name and phone when asked"
+    opening_user_message: "Hello, I need a doctor's appointment on Tuesday."
+    expected_outcome: "appointment booked and confirmed back to the patient"
+    metrics: [UNIV-001, UNIV-019, VOICE-001, VOICE-011, VOICE-029]

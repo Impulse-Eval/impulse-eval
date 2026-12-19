@@ -80,7 +80,7 @@ KNOWN_DOMAINS = (
     "telecom", "realestate", "travel", "legal", "general",
 )
 
-VOICE_PROVIDERS = ("local_hf", "local_light", "openai_compatible", "impulse_hosted", "litellm")
+VOICE_PROVIDERS = ("local_hf", "local_light", "openai_compatible", "impulse_hosted", "litellm", "huggingface")
 _PROVIDERS_NEEDING_BASE_URL = ("openai_compatible", "impulse_hosted")
 _PROVIDERS_NEEDING_MODEL = ("litellm",)
 
@@ -257,6 +257,10 @@ class TTSConfig(BaseModel):
     device: str = "auto"
     base_url: Optional[str] = None
     api_key_env: Optional[str] = None
+    # provider: huggingface only (Track B, Step 14)
+    route: str = "auto"                   # auto | providers | endpoint | local
+    hf_provider: str = "auto"             # the Inference Provider when route is providers (auto: from the Hub)
+    endpoint_url: Optional[str] = None    # a dedicated Inference Endpoint URL
 
 
 class STTConfig(BaseModel):
@@ -267,6 +271,10 @@ class STTConfig(BaseModel):
     compute_type: str = "auto"
     base_url: Optional[str] = None
     api_key_env: Optional[str] = None
+    # provider: huggingface only (Track B, Step 14)
+    route: str = "auto"                   # auto | providers | endpoint | local
+    hf_provider: str = "auto"             # the Inference Provider when route is providers (auto: from the Hub)
+    endpoint_url: Optional[str] = None    # a dedicated Inference Endpoint URL
 
 
 class VoiceConfig(BaseModel):
@@ -675,6 +683,8 @@ def _check_voice_config(cfg: ProjectConfig) -> None:
             raise ConfigError(f"voice_config.{side}.base_url", f"required when provider is {sub.provider}")
         if sub.provider in _PROVIDERS_NEEDING_MODEL and not (sub.model or "").strip():
             raise ConfigError(f"voice_config.{side}.model", f"required when provider is {sub.provider}")
+        if sub.provider == "huggingface":   # Track B, Step 14
+            _check_huggingface_voice(sub, side)
     # local_light TTS: voice_config.tts.model is a folder holding the Kokoro files; a relative folder
     # is relative to the config file's folder, so it is resolved here (FIXES-ROUND-3-SPEC.md B1).
     tts = voice.tts
@@ -684,6 +694,29 @@ def _check_voice_config(cfg: ProjectConfig) -> None:
             tts.model = str((cfg.config_dir / folder).resolve())
     if voice.noise is not None:
         _check_noise(voice.noise, "voice_config.noise", cfg.config_dir)
+
+
+HF_VOICE_ROUTES = ("auto", "providers", "endpoint", "local")
+
+
+def _check_huggingface_voice(sub: Any, side: str) -> None:
+    """``provider: huggingface`` rules (Track B, Step 14): a known ``route``; ``endpoint_url`` is http(s)
+    and required for ``route: endpoint``; a model id is required unless the route is an endpoint."""
+    field = f"voice_config.{side}"
+    sub.route = (sub.route or "auto").strip()
+    if sub.route not in HF_VOICE_ROUTES:
+        raise ConfigError(f"{field}.route", f"unknown route {sub.route}. Use one of: {', '.join(HF_VOICE_ROUTES)}.")
+    sub.hf_provider = (sub.hf_provider or "auto").strip() or "auto"
+    if sub.endpoint_url is not None and not sub.endpoint_url.strip():
+        sub.endpoint_url = None
+    if sub.endpoint_url is not None:
+        sub.endpoint_url = sub.endpoint_url.strip()
+        if not sub.endpoint_url.startswith(("http://", "https://")):
+            raise ConfigError(f"{field}.endpoint_url", "must start with http:// or https://")
+    if sub.route == "endpoint" and sub.endpoint_url is None:
+        raise ConfigError(f"{field}.endpoint_url", "required when route is endpoint")
+    if sub.route != "endpoint" and not (sub.model or "").strip():
+        raise ConfigError(f"{field}.model", "required when provider is huggingface (a Hugging Face model id)")
 
 
 def _check_noise(noise: NoiseSettings, field: str, config_dir: Path) -> None:
@@ -1183,6 +1216,10 @@ def api_key_for_role(cfg: ProjectConfig, role: str, toml: Optional[TomlConfig] =
     if env_name:
         return require_key(env_name, toml)
     name = key_name_for_model(model, _MODEL_FIELDS[role], role_custom_llm_provider(options))
+    # Track B, Step 13: a Hugging Face model reads HF_TOKEN, or HUGGINGFACE_API_KEY when only that is set
+    # (the two variables LiteLLM's Hugging Face chat path reads, in that order).
+    if name == "HF_TOKEN" and resolve_key(name, toml) is None and resolve_key("HUGGINGFACE_API_KEY", toml):
+        name = "HUGGINGFACE_API_KEY"
     return require_key(name, toml) if name is not None else None
 
 

@@ -14,10 +14,15 @@ Branch `feat/realtime-hf`, worktree `C:\Users\HP\Desktop\impulse-wt-b`.
   `impulse_evals/hf/{__init__,config,hub}.py` foundation, `tests/test_hf_llm.py` (11 + 1 live skipped),
   `docs/hugging-face.md` (LLM part), changes/b.md.
 
+- Step 14 (in progress, tests green): hf/{routes,voice,doctor,models_cli,report}.py, local_hf
+  LocalHFPipelineSTT, factories, VOICE_PROVIDERS + voice keys, [hf-local] extra, cli doctor/dry-run/models,
+  runner redactor + "Models used:" note, docs/hugging-face.md, examples/realtime_hf/config.fully-hf.yaml,
+  tests test_hf_voice.py / test_hf_doctor_models.py. Review findings fixed (response ownership in the
+  realtime adapter, absolute audio pacing, HUGGINGFACE_API_KEY fallback, no silent local fallback on Hub
+  errors, public endpoints, download notice before the run, malformed local STT output, cache key).
+
 ## Next
-- Step 14: `impulse_evals/hf/` (config, hub, routes, voice, doctor, models command, dry-run estimate,
-  run notes), `[hf-local]` extra, `local_hf.LocalHFPipelineSTT`, docs/hugging-face.md, fully-HF example.
-  Work in progress is already in the tree (uncommitted): hf/__init__, config, hub, routes, voice, doctor.
+- Full suite on 3.11, 3.12, 3.14 (venvs .venv311 / .venv / .venv314), then final report.
 
 ## Last commit
 - see `git log -1`
