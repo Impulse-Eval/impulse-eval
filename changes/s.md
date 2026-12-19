@@ -54,6 +54,14 @@ impulse run examples/config.yaml --dry-run
 On Windows, if `python` opens the Microsoft Store, install Python from python.org and use `py`. If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope Process Bypass` first (this terminal only).
 ````
 
+1b. **"60-second" is the run, not the install.** In the walkthrough `pip install -e .` into a new virtual environment took 454 s (LiteLLM and its dependencies, on an 8 GB laptop that was busy); the dry run itself took a few seconds. Suggested heading and first line:
+
+```markdown
+## Quickstart (no API key needed)
+
+Requires Python 3.11 or newer. The install takes a few minutes (LiteLLM and its dependencies); the dry run then takes seconds.
+```
+
 2. **Point new users at the 5-minute example** (a real run with a judge, not only the dry run). After the "What success looks like" paragraph:
 
 ```markdown
