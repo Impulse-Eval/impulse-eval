@@ -194,3 +194,66 @@ def test_sdist_keeps_what_a_build_needs(dists):
     for name in ("pyproject.toml", "README.md", "LICENSING.md", "PKG-INFO", "impulse_evals/__init__.py",
                  "impulse_evals/cli.py", *sorted(LICENCE_FILES)):
         assert name in names, name
+
+
+# ============================================================================================
+# Track S, Step 7 (PyPI-ready): metadata, extras, entry points, and no planning files from the
+# parallel build (PROGRESS-*.md, FEATURE-AUDIT*.md, changes/, RELEASE-CHECKLIST.md) or local
+# virtual environments in the sdist.
+# ============================================================================================
+
+REPO_SLUG = "Impulse-Eval/impulse-eval"
+TRACK_PLANNING = re.compile(r"^(PROGRESS(-[\w]+)?\.md|FEATURE-AUDIT(-[\w]+)?\.md|RELEASE-CHECKLIST\.md|changes/.*)$")
+EXTRAS = {"livekit", "pipecat", "voice", "local", "light", "dev", "realtime", "hf-local"}
+
+
+def _metadata_values(dists, field):
+    prefix = f"{field}:"
+    return [line[len(prefix):].strip() for line in _metadata(dists).splitlines() if line.startswith(prefix)]
+
+
+def test_sdist_leaves_out_track_planning_files_and_virtual_environments(dists):
+    names = _sdist_names(dists)
+    shipped = sorted(name for name in names if TRACK_PLANNING.match(name))
+    assert shipped == [], f"planning files in the sdist: {shipped}"
+    venvs = sorted({name.split("/", 1)[0] for name in names if name.split("/", 1)[0].startswith((".venv", "venv"))})
+    assert venvs == [], f"virtual environments in the sdist: {venvs}"
+    assert not [name for name in names if name.startswith(("dist/", "build/"))]
+
+
+def test_sdist_keeps_the_examples_and_files_the_tests_read(dists):
+    names = _sdist_names(dists)
+    for name in ("examples/quickstart/config.yaml", "examples/quickstart/quickstart_agent.py",
+                 "examples/config.yaml", "examples/sample_agent.py", "action.yml", "tests/conftest.py"):
+        assert name in names, name
+
+
+def test_wheel_metadata_is_pypi_ready(dists):
+    assert _metadata_values(dists, "Requires-Python") == [">=3.11"]
+    assert _metadata_values(dists, "Description-Content-Type") == ["text/markdown"]
+    urls = dict(value.split(", ", 1) for value in _metadata_values(dists, "Project-URL"))
+    for label in ("Homepage", "Documentation", "Source", "Issues", "Changelog"):
+        assert label in urls and REPO_SLUG in urls[label], (label, urls)
+    classifiers = set(_metadata_values(dists, "Classifier"))
+    for needed in ("Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.14",
+                   "Operating System :: OS Independent", "Framework :: Pytest"):
+        assert needed in classifiers, needed
+    # PEP 639: the licence is the License-Expression; a licence classifier next to it is an error.
+    assert not [c for c in classifiers if c.startswith("License ::")]
+    # The long description is the README (twine check renders it; tests/test_packaging cannot run twine offline).
+    assert "# Impulse Evals" in _metadata(dists)
+
+
+def test_wheel_declares_every_extra(dists):
+    extras = set(_metadata_values(dists, "Provides-Extra"))
+    assert EXTRAS <= extras, sorted(EXTRAS - extras)
+    requires = _metadata_values(dists, "Requires-Dist")
+    assert any(_requirement_name(req) == "websockets" and "extra == 'realtime'" in req for req in requires), requires
+    assert any(_requirement_name(req) == "transformers" and "extra == 'hf-local'" in req for req in requires), requires
+
+
+def test_wheel_registers_the_cli_and_the_pytest_plugin(dists):
+    name = next(n for n in _wheel_names(dists) if n.endswith(".dist-info/entry_points.txt"))
+    text = _wheel_read(dists, name).decode("utf-8")
+    assert "[console_scripts]" in text and "impulse = impulse_evals.cli:app" in text
+    assert "[pytest11]" in text and "impulse = impulse_evals.pytest_plugin" in text

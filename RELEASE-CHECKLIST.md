@@ -1,0 +1,99 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Release checklist (impulse-evals on PyPI)
+
+For the maintainer. Nothing here has been run against PyPI or TestPyPI: the build and `twine check` were run locally only (see "Verified" at the end). Run every command from the root of a clean clone, on the commit you want to release.
+
+## 1. Before the release
+
+- [ ] `git status` is clean and you are on the release commit (`main`, after the merge).
+- [ ] The version in `pyproject.toml` (`[project] version`) is the one you want, and `docs/changelog.md` has a section for it (move the "Unreleased" entries under the new version and date). The version is never bumped by the build.
+- [ ] `README.md` renders on PyPI: PyPI shows the README as the project page, where **relative links** (`docs/...`, `ROADMAP.md`, `LICENSE`) do not resolve. Apply the README fix from `changes/s.md` (absolute GitHub links), or accept broken links on PyPI.
+- [ ] The full test suite passes on Python 3.11, 3.12 and 3.14: `python -m pytest -q`.
+- [ ] `impulse run examples/config.yaml --dry-run` and `impulse run examples/quickstart/config.yaml --dry-run` both exit 0 in a new virtual environment.
+- [ ] `python scripts/build_skill_reference.py` leaves no change (`git status` stays clean).
+- [ ] A secret scan of the working tree finds nothing (for example `gitleaks detect --source . --no-git`).
+- [ ] The name `impulse-evals` is still free on PyPI (https://pypi.org/project/impulse-evals/ shows "Not Found"), or it is already yours.
+- [ ] You have accounts on https://test.pypi.org and https://pypi.org with two-factor authentication, and an API token for each (scope it to the project after the first upload). Keep tokens out of files in the repository.
+
+## 2. Build and check
+
+A new virtual environment just for the release tools keeps them out of your project environment.
+
+PowerShell (Windows):
+
+```powershell
+py -m venv .venv-release
+.venv-release\Scripts\Activate.ps1
+python -m pip install --upgrade pip build twine
+if (Test-Path dist) { Remove-Item -Recurse -Force dist }
+python -m build
+python -m twine check --strict dist/*
+```
+
+bash (Linux, macOS):
+
+```bash
+python3 -m venv .venv-release
+source .venv-release/bin/activate
+python -m pip install --upgrade pip build twine
+rm -rf dist
+python -m build
+python -m twine check --strict dist/*
+```
+
+Expected: `Successfully built impulse_evals-<version>.tar.gz and impulse_evals-<version>-py3-none-any.whl`, then `PASSED` for both files. `dist/`, `build/` and `.venv-release/` are git-ignored.
+
+Optional look inside: `python -m tarfile -l dist/impulse_evals-<version>.tar.gz` must not list `PROGRESS*.md`, `FEATURE-AUDIT*.md`, `changes/` or this file; `tests/test_packaging.py` checks the same.
+
+## 3. Upload to TestPyPI first
+
+Twine asks for the username and password: the username is `__token__` and the password is the TestPyPI token (starting `pypi-`). You can also set them for one terminal only (PowerShell: `$env:TWINE_USERNAME = "__token__"; $env:TWINE_PASSWORD = "<token>"`; bash: `export TWINE_USERNAME=__token__ TWINE_PASSWORD=<token>`).
+
+```bash
+python -m twine upload --repository testpypi dist/*
+```
+
+Then install it in another new virtual environment and try it (dependencies come from the real PyPI):
+
+PowerShell:
+
+```powershell
+py -m venv .venv-testpypi
+.venv-testpypi\Scripts\Activate.ps1
+python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "impulse-evals==<version>"
+impulse --help
+impulse doctor
+```
+
+bash:
+
+```bash
+python3 -m venv .venv-testpypi
+source .venv-testpypi/bin/activate
+python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "impulse-evals==<version>"
+impulse --help
+impulse doctor
+```
+
+Check the project page at https://test.pypi.org/project/impulse-evals/ (README, links, classifiers). A version number can be uploaded only once, to TestPyPI and to PyPI alike: to fix something, change the version (for example `0.1.0rc2`) and build again.
+
+## 4. Upload to PyPI
+
+Same files, same command without `--repository` (username `__token__`, password the PyPI token):
+
+```bash
+python -m twine upload dist/*
+```
+
+Then, in a new virtual environment: `pip install impulse-evals==<version>`, `impulse --help`, and `impulse run examples/quickstart/config.yaml --dry-run` from a clone.
+
+## 5. After the release
+
+- [ ] Tag the release commit and push the tag: `git tag -a v<version> -m "impulse-evals <version>"` then `git push origin v<version>`.
+- [ ] Create the GitHub release from the tag with the changelog section as notes.
+- [ ] The GitHub Action installs the copy at the ref users pin unless they set `version:`; update the docs examples that show a `version:` or `@v...` ref (docs/ci-and-pytest.md, docs/ci-integration.md) to the new number.
+- [ ] Optional: replace the API token with PyPI "Trusted Publishing" from GitHub Actions (https://docs.pypi.org/trusted-publishers/), so no token is stored anywhere.
+
+## Verified
+
+On 2026-12-20 (Track S, Windows 11, Python 3.12, build 1.6.1, hatchling 1.33.0 and twine 7.0.0 in the project's own virtual environment): `python -m build` built the sdist and the wheel with no warning, and `python -m twine check --strict` passed both. Nothing was uploaded.
