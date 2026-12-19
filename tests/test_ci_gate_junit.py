@@ -451,6 +451,7 @@ def test_real_replay_fields_diverged_reason_and_origin(run_builder):
     assert case.find("skipped").get("message").startswith("diverged:")
     props = {p.get("name"): p.get("value") for p in case.find("properties")}
     assert props["source"] == "production" and props["call_id"] == "c-7"
+    assert props["dataset"] == "prod" and props["mode"] == "replay" and "cluster" not in props
     assert props["diverged"] == "2" and props["failed"] == "0"
 
 

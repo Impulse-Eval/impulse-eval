@@ -102,7 +102,7 @@ def _source_properties(verdict: ScenarioVerdict, scenario: Any) -> dict[str, str
     result = verdict.attempts[0].result if verdict.attempts else None
     # ScenarioResult.origin (models.ScenarioOrigin) carries source / call_id for production scenarios.
     holders = (scenario, getattr(result, "origin", None) if result is not None else None, result)
-    for name in ("source", "call_id"):
+    for name in ("source", "call_id", "dataset", "mode", "cluster"):
         for holder in holders:
             value = getattr(holder, name, None) if holder is not None else None
             if isinstance(value, str) and value.strip():
