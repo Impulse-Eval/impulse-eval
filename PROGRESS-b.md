@@ -21,8 +21,11 @@ Branch `feat/realtime-hf`, worktree `C:\Users\HP\Desktop\impulse-wt-b`.
   realtime adapter, absolute audio pacing, HUGGINGFACE_API_KEY fallback, no silent local fallback on Hub
   errors, public endpoints, download notice before the run, malformed local STT output, cache key).
 
+- Final full suite (commit 19da3dd): 3.11 4695 passed / 18 skipped; 3.12 4695 / 18; 3.14 4695 / 18.
+  Skipped include the 3 opt-in live Hugging Face smoke tests (need HF_TOKEN + IMPULSE_HF_LIVE_*).
+
 ## Next
-- Full suite on 3.11, 3.12, 3.14 (venvs .venv311 / .venv / .venv314), then final report.
+- Track B done; waiting for the lead (merge, shared-docs text in changes/b.md, questions for the user).
 
 ## Last commit
 - see `git log -1`
