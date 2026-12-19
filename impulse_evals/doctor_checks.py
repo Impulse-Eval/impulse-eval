@@ -377,15 +377,15 @@ def _model_fix(detail: str) -> str:
     if "no model configured" in detail:
         return (
             "choose a model: run impulse init, or set IMPULSE_MODEL_PRIMARY, IMPULSE_MODEL_FAST and "
-            "IMPULSE_MODEL_SIMULATOR (for a free local model, e.g. ollama/llama3.2 with Ollama running), "
+            "IMPULSE_MODEL_SIMULATOR (for a free local model: ollama/<tag> with Ollama running), "
             "or write the model into config.yaml"
         )
     if match:
         return f"the model needs the key {match.group(1)}: " + _SET_KEY.format(name=match.group(1))
     if "does not recognise this model string" in detail:
         return (
-            "write the model as provider/model, as LiteLLM names it (for example openai/gpt-4o-mini, "
-            "anthropic/claude-sonnet-4-5, gemini/gemini-2.5-flash, ollama/llama3.2)"
+            "write the model as provider/model, as LiteLLM names it (for example openai/<model>, "
+            "anthropic/<model>, gemini/<model>, ollama/<tag>)"
         )
     if _AUTH_RE.search(detail):
         return (
@@ -518,13 +518,14 @@ def _info_fix(check: str, detail: str) -> Optional[str]:
 
 
 def fix_lines(rows: Iterable[tuple[str, str, str]], redact: Callable[[str], str] = _identity) -> list[str]:
-    """``"- <check>: <fix>"`` for every row that has a fix (repeated fixes for one check are shown once)."""
-    lines: list[str] = []
+    """``"- <check>[, <check>...]: <fix>"`` for every row that has a fix; rows with the same fix share one
+    line (for example the three model roles when no model is configured)."""
+    by_fix: dict[str, list[str]] = {}
     for status, check, detail in rows:
         fix = fix_for(status, check, detail)
         if fix is None:
             continue
-        line = redact(f"- {check}: {fix}")
-        if line not in lines:
-            lines.append(line)
-    return lines
+        checks = by_fix.setdefault(fix, [])
+        if check not in checks:
+            checks.append(check)
+    return [redact(f"- {', '.join(checks)}: {fix}") for fix, checks in by_fix.items()]

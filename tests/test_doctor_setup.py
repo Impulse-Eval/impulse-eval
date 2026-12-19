@@ -210,6 +210,11 @@ def test_fix_lines_are_redacted_and_deduplicated():
     rows = [("FAIL", "voice TTS", "x"), ("FAIL", "voice TTS", "x"), ("PASS", "python", "ok")]
     lines = fix_lines(rows, redact=lambda text: text.replace("voice_config", "[R]"))
     assert len(lines) == 1 and lines[0].startswith("- voice TTS:") and "[R]" in lines[0]
+    # The same fix for several rows is one line naming every row.
+    unset = "no model configured for the {} role."
+    rows = [("FAIL", f"{role} model", unset.format(role)) for role in ("primary", "fast", "simulator")]
+    lines = fix_lines(rows)
+    assert len(lines) == 1 and lines[0].startswith("- primary model, fast model, simulator model: choose a model")
 
 
 # ============================================================================================
