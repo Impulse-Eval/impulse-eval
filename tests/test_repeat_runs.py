@@ -227,3 +227,8 @@ def test_dry_run_with_repeat(impulse_project, llm_router, cli):
     assert result.exit_code == 0, result.output
     assert [r.scenario_name for r in impulse_project.read_run().scenario_results] == ["refund #1", "refund #2"]
     assert llm_router.calls("judge") == []
+    lines = result.output.splitlines()
+    assert "Repeat runs: 2 per scenario (dry run: nothing was judged, so there is no pass rate)" in lines
+    assert not any("passed (" in line for line in lines), lines   # no pass rate for a dry run
+    document = json.loads((impulse_project.only_run_dir() / "repeat.json").read_text(encoding="utf-8"))
+    assert document["dry_run"] is True

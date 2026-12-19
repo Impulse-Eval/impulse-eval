@@ -721,7 +721,7 @@ def run_command(
     if show_notice:
         _write_privacy_marker()
 
-    found = _scenario_verdicts(result, plan, level=fail_on_value, min_pass_rate=min_pass_rate)
+    found = _scenario_verdicts(result, plan, level=fail_on_value, min_pass_rate=min_pass_rate, dry_run=dry_run)
     run_dir, written = _write_run_outputs(result, reporter_value, embed_audio)
     # The runner already printed the Pipecat concurrency message (and the inject_events notes).
     _print_run_summary(result, written, dry_run=dry_run, already_printed=[runner.PIPECAT_CONCURRENCY_MESSAGE])
@@ -731,13 +731,15 @@ def run_command(
     )
 
 
-def _scenario_verdicts(result: RunResult, plan: Any, *, level: str, min_pass_rate: Optional[float]) -> list[Any]:
+def _scenario_verdicts(
+    result: RunResult, plan: Any, *, level: str, min_pass_rate: Optional[float], dry_run: bool
+) -> list[Any]:
     """The verdict per scenario (``gate.verdicts``, repeats grouped by ``repeat.py``). With
     ``--repeat``, each flaky scenario also becomes a run warning (shown in run.json and report.html)."""
     from impulse_evals.repeat import flaky_warnings, repeat_verdicts
 
     found = repeat_verdicts(plan, result, level, min_pass_rate)
-    if plan.repeat > 1:
+    if plan.repeat > 1 and not dry_run:   # a dry run judges nothing: no flaky verdicts
         result.warnings.extend(w for w in flaky_warnings(found, level) if w not in result.warnings)
     return found
 
@@ -767,9 +769,11 @@ def _finish_run(
         from impulse_evals.repeat import REPEAT_FILE, repeat_document, summary_lines
         from impulse_evals.reporter import write_bytes_atomic
 
-        for line in summary_lines(found, repeat=plan.repeat, level=level, min_pass_rate=min_pass_rate):
+        for line in summary_lines(found, repeat=plan.repeat, level=level, min_pass_rate=min_pass_rate, dry_run=dry_run):
             _echo(_redact(line))
-        document = repeat_document(found, run_id=result.run_id, repeat=plan.repeat, level=level, min_pass_rate=min_pass_rate)
+        document = repeat_document(
+            found, run_id=result.run_id, repeat=plan.repeat, level=level, min_pass_rate=min_pass_rate, dry_run=dry_run
+        )
         text = _redact(json.dumps(document, indent=2, ensure_ascii=False)) + "\n"
         target = run_dir / REPEAT_FILE
         _write_or_exit(lambda: write_bytes_atomic(target, text.encode("utf-8")), target)

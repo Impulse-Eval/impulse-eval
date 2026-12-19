@@ -118,8 +118,12 @@ def _rate_text(verdict: ScenarioVerdict) -> str:
     return text
 
 
-def summary_lines(found: Sequence[ScenarioVerdict], *, repeat: int, level: str, min_pass_rate: Optional[float]) -> list[str]:
-    """The console block printed after the run summary."""
+def summary_lines(
+    found: Sequence[ScenarioVerdict], *, repeat: int, level: str, min_pass_rate: Optional[float], dry_run: bool = False
+) -> list[str]:
+    """The console block printed after the run summary (a dry run judged nothing: no pass rates)."""
+    if dry_run:
+        return [f"Repeat runs: {repeat} per scenario (dry run: nothing was judged, so there is no pass rate)"]
     threshold = f", --pass-rate {min_pass_rate:g}" if min_pass_rate is not None else ""
     lines = [
         f"Repeat runs: {repeat} per scenario, pass rate at --fail-on {level}{threshold} "
@@ -136,11 +140,13 @@ def summary_lines(found: Sequence[ScenarioVerdict], *, repeat: int, level: str, 
 
 
 def repeat_document(
-    found: Sequence[ScenarioVerdict], *, run_id: str, repeat: int, level: str, min_pass_rate: Optional[float]
+    found: Sequence[ScenarioVerdict], *, run_id: str, repeat: int, level: str, min_pass_rate: Optional[float],
+    dry_run: bool = False,
 ) -> dict[str, Any]:
-    """The content of ``repeat.json``."""
+    """The content of ``repeat.json`` (``dry_run: true``: nothing was judged; the outcomes are not verdicts)."""
     return {
         "run_id": run_id,
+        "dry_run": dry_run,
         "repeat": repeat,
         "fail_on": level,
         "min_pass_rate": 1.0 if min_pass_rate is None else min_pass_rate,
