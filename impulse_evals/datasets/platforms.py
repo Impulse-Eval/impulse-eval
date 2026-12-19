@@ -193,7 +193,7 @@ def pipecat_record(messages: Sequence[Mapping[str, Any]], fallback_id: str) -> C
     origin = min(known) if known else None
     turns: list[dict[str, Any]] = []
     by_call_id: dict[str, dict[str, Any]] = {}
-    for message, seconds in zip(messages, times):
+    for message, seconds in zip(messages, times, strict=True):
         role = message.get("role")
         if role in ("user", "assistant"):
             calls = []
