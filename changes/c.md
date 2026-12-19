@@ -1,0 +1,94 @@
+# Track C: text for shared files (QA / SDET workflows, steps 19, 21, 23, 25)
+
+Ready-to-paste text for the files Track C may not edit. Each block says where it goes.
+
+## CHANGELOG
+
+For `docs/changelog.md`, under "Unreleased":
+
+```markdown
+### Added
+
+- `impulse run --junit-xml PATH`: a JUnit XML file with one test case per scenario. A judged problem at or above `--fail-on` is a `<failure>` naming the rule and the turn; a scenario with no verdict is an `<error>`; a dry run marks scenarios `<skipped>`. Texts are key-redacted; no transcript text is written. See [CI and pytest](ci-and-pytest.md#junit-xml).
+
+### Changed
+
+- **`impulse run` exit code 3 (was 1): incomplete run.** When nothing fails at the `--fail-on` level but a scenario got no verdict, `impulse run` now exits 3 instead of 1. That covers a scenario `error` (agent unreachable or crashed, a simulator / judge / voice provider failure), a critical check whose judge answer was unusable ("judge returned no verdict"), and, at `--fail-on high|any`, a high assertion with no verdict. A connection error, timeout or provider error that ends the whole run before any scenario finishes now exits 3 too (it was 2, "unexpected error"). Exit codes 0, 1 and 2 keep their meaning; when a judged problem is found as well, the run still exits 1 and lists the scenarios without a verdict after the reasons. Pipelines that test for `-ne 0` are unaffected; pipelines that test for `== 1` should also handle 3. `impulse compare` is unchanged.
+```
+
+## ROADMAP
+
+(filled in by the later steps of this track)
+
+## README
+
+(filled in by the later steps of this track)
+
+## docs index
+
+Add to the docs navigation in `docs/index.md`, next to "CI integration":
+
+```markdown
+- [CI and pytest](ci-and-pytest.md): JUnit XML, exit codes (0 / 1 / 2 / 3), repeat runs and flaky scenarios, the pytest plugin, and the GitHub Action.
+```
+
+Nav footer for `docs/ci-and-pytest.md` (not added, because it needs the neighbouring pages' footers changed too): place it after `ci-integration.md` (Previous: CI integration, Next: Calibration), and change the footer of `docs/ci-integration.md` to point Next to `ci-and-pytest.md`.
+
+`scripts/build_skill_reference.py`: add `("docs/ci-and-pytest.md", None)` to `ORDER` after `docs/ci-integration.md` (otherwise it is appended alphabetically), then rebuild `skills/impulse-evals/references/documentation.md`. This track changed `docs/ci-integration.md` and added `docs/ci-and-pytest.md`, so the reference needs rebuilding.
+
+## CLI reference
+
+For `docs/cli.md`.
+
+In "Quick version", replace the exit-code bullets with:
+
+```markdown
+- Exit code 0 means success.
+- Exit code 1 means Impulse ran and found a problem. For `impulse run`, that is the `--fail-on` condition, met by a judged problem.
+- Exit code 2 means a usage or setup problem.
+- Exit code 3 (`impulse run` only) means the run is incomplete: nothing failed at the `--fail-on` level, but a scenario got no verdict (agent unreachable, provider outage, no usable judge answer).
+```
+
+In the `impulse run` flag table, add:
+
+```markdown
+| `--junit-xml PATH` | none | Also write JUnit XML: one test case per scenario; `<failure>` for a judged problem at the `--fail-on` level (rule and turn in the message), `<error>` for a scenario with no verdict, `<skipped>` in a dry run. See [CI and pytest](ci-and-pytest.md#junit-xml). |
+```
+
+In the exit-code section of `impulse run` (and the `#--fail-on` section), add:
+
+```markdown
+- Exit code 3: no judged problem at the `--fail-on` level, but at least one scenario has no verdict: a scenario `error` (the agent was unreachable or crashed, a simulator / judge / voice provider call failed), a critical check the judge could not evaluate, or (at `high` and `any`) a high assertion with no verdict. Also when a connection error, timeout or provider error ends the whole run. Exit code 1 wins when a judged problem is found too. Before this release these cases exited 1 (2 for an error that ended the whole run).
+```
+
+## configuration
+
+No configuration keys were added or changed by this track.
+
+## metrics
+
+No metric was added or changed by this track.
+
+## FAQ
+
+```markdown
+### Why did `impulse run` exit 3?
+
+Nothing failed at your `--fail-on` level, but at least one scenario got no verdict: the agent was not reachable or crashed, a model provider returned an error (a rate limit, an outage), or the judge's answer could not be read. The lines after `--fail-on ...: exit 3` name each scenario and its error. Fix the environment and run again; exit 3 is never a judgement about your agent. See [CI and pytest](ci-and-pytest.md#exit-codes).
+```
+
+## SKILL.md
+
+Add to the "reading results" / exit-code part of `skills/impulse-evals/SKILL.md`:
+
+```markdown
+- `impulse run` exit codes: 0 pass; 1 a judged problem at or above `--fail-on`; 2 setup/config error (nothing judged); 3 incomplete: a scenario got no verdict (agent unreachable, provider outage, unusable judge answer) and nothing judged failed. Never report exit 3 as "the agent failed": read the `scenario error:` lines and re-run.
+- `--junit-xml PATH` writes one JUnit test case per scenario (failure = judged problem with rule and turn; error = no verdict; skipped = dry run).
+```
+
+## Needs from other tracks
+
+- **Track A (replay mode, `diverged`):** `impulse_evals/gate.py:is_diverged` reads a replayed result defensively: `result.diverged is True`, or `result.outcome == "diverged"`, or `result.status == "diverged"`, and an optional `result.divergence_note` for the message. A diverged attempt is never a pass or a fail, is left out of every pass-rate denominator, does not change the exit code, and is `<skipped>` in JUnit. Please expose one of those field names on `ScenarioResult` (or tell the lead which one to map). Also make sure `ScenarioResult.passed` / `error` of a diverged result do not mark it failed elsewhere (`cli.fail_on_reasons` and `compare` still read `passed` / `error`).
+- **Track A (`source`, `call_id`):** `impulse_evals/junit.py` adds `source` and `call_id` test-case properties when the scenario (from `config.scenarios`) or its result has them as non-empty strings (read with `getattr`).
+- **Track A (`--sample N`, dataset scenarios in `impulse run`):** the run command's new options are grouped at the end of `run_command`'s signature, and the post-run logic is one call, `_finish_run(...)`. If dataset scenarios are added to `cfg.scenarios` before `runner.run`, they get JUnit test cases automatically.
+- **PII redaction (Track A, Step 3):** JUnit text goes through the CLI's `_redact` (key values). When the PII redaction lands, the lead may want to chain it into the `redact=` argument of `render_junit`, since judge reasons can quote the caller.

@@ -4,9 +4,18 @@ Worktree `C:\Users\HP\Desktop\impulse-wt-c`, branch `feat/qa-ci`.
 
 ## Done
 - Step 1: inventory in `FEATURE-AUDIT-c.md`.
+- Step 19: `impulse_evals/gate.py` (outcome per scenario, exit codes 0/1/2/3), `impulse_evals/junit.py`
+  (`--junit-xml`), `run_command` wiring (`_finish_run`), exit 3 for no-verdict-only runs and for an
+  infrastructure error that ends the run; `docs/ci-and-pytest.md` (exit codes, JUnit),
+  `docs/ci-integration.md` updated; existing exit-code tests updated (1 -> 3 for scenario errors);
+  `changes/c.md`. Full suite 3.12 green after the fix of two adapter matrices.
 
 ## Next
-- Step 19: `--junit-xml`, exit code 3 for incomplete runs (infrastructure error / no verdict).
+- Step 21: `--repeat N`, `--min-pass-rate` (`impulse_evals/repeat.py`, `tests/test_repeat_runs.py` drafted).
+- Step 23: pytest plugin (`impulse_evals/pytest_plugin.py`, `tests/test_pytest_plugin.py` drafted; needs the
+  `pytest11` entry point in pyproject and a reinstall).
+- Step 25: `action.yml`, `impulse_evals/github_summary.py`, `tests/test_github_action.py` drafted (bash:
+  MinGit `usr/bin/sh.exe` is bash 5.3, no coreutils: scripts use builtins only).
 
 ## Last commit
 - (see `git log`)

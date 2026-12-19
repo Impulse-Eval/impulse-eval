@@ -9,7 +9,10 @@ regression exists (``impulse compare``), or generation / conversion fails (``imp
 ``impulse convert-failure``: the answer is still invalid after one retry, or the model call fails); 2
 for a usage or configuration error (including an invalid ``impulse calibrate`` folder or item file,
 and a judge call that raises during calibration), for end of input at a prompt ("Aborted."), and for
-any unexpected exception ("Error: unexpected error: ..."; never a traceback). Every command is registered with ``@_command(name)``, which adds that mapping. A config
+any unexpected exception ("Error: unexpected error: ..."; never a traceback); 3 (``impulse run`` only)
+when nothing failed at the ``--fail-on`` level but a scenario got no verdict (a scenario error such as an
+unreachable agent or a provider outage, or a judge without a usable verdict), or an infrastructure
+error ended the whole run (``gate.py``). Every command is registered with ``@_command(name)``, which adds that mapping. A config
 error prints ``str(ConfigError)`` (the exact field path and message). Every text the CLI prints from an
 exception or a library message has every known key value redacted first and is shortened only after
 that, so key values are never printed, not even in part.
@@ -662,6 +665,13 @@ def run_command(
         bool,
         typer.Option("--embed-audio/--no-embed-audio", help="Embed WAV audio in report.html, or link the audio/ files."),
     ] = True,
+    # CI output (gate.py, junit.py): additive options, grouped here.
+    junit_xml: Annotated[
+        Optional[Path],
+        typer.Option(
+            "--junit-xml", help="Also write JUnit XML (one test case per scenario) to this file.", show_default=False
+        ),
+    ] = None,
 ) -> None:
     """Run the scenarios of CONFIG and write .impulse/runs/<run_id>/."""
     # config.toml first: its [keys] must be known before any config.yaml error is printed.
@@ -685,21 +695,64 @@ def run_command(
         result = asyncio.run(runner.run(cfg, dry_run=dry_run, concurrency=concurrency))
     except ConfigError as exc:
         _fail(_config_error_text(exc))
+    except Exception as exc:  # noqa: BLE001 - an infrastructure error that ended the whole run: exit 3
+        from impulse_evals.gate import EXIT_INCOMPLETE, is_infrastructure_exception
+
+        if not is_infrastructure_exception(exc):
+            raise   # _guarded: "unexpected error", exit 2
+        _fail(f"infrastructure error, nothing was judged: {_exception_text(exc)}", code=EXIT_INCOMPLETE)
     if show_notice:
         _write_privacy_marker()
 
-    _, written = _write_run_outputs(result, reporter_value, embed_audio)
+    run_dir, written = _write_run_outputs(result, reporter_value, embed_audio)
     # The runner already printed the Pipecat concurrency message (and the inject_events notes).
     _print_run_summary(result, written, dry_run=dry_run, already_printed=[runner.PIPECAT_CONCURRENCY_MESSAGE])
+    _finish_run(result, cfg, config, run_dir, written, dry_run=dry_run, level=fail_on_value, junit_xml=junit_xml)
+
+
+def _finish_run(
+    result: RunResult,
+    cfg: ProjectConfig,
+    config_path: Path,
+    run_dir: Path,
+    written: list[Path],
+    *,
+    dry_run: bool,
+    level: str,
+    junit_xml: Optional[Path],
+) -> None:
+    """The verdict per scenario (``gate``), ``--junit-xml``, and the exit code: 1 when a scenario
+    failed at the ``--fail-on`` level, else 3 when a scenario got no verdict (error, provider outage,
+    unusable judge output), else 0. A dry run always exits 0 (``--fail-on`` is not applied)."""
+    from impulse_evals import gate
+
+    found = gate.verdicts(gate.single_run_groups(result), level)
+    code = gate.EXIT_PASSED if dry_run else gate.exit_code(found)
+    if junit_xml is not None:
+        from impulse_evals.junit import render_junit, write_junit
+        from impulse_evals.reporter import sanitize_name
+
+        report = next((path for path in written if path.name == "report.html"), run_dir / "run.json")
+        data = render_junit(
+            result,
+            found,
+            level=level,
+            dry_run=dry_run,
+            exit_code=code,
+            classname=f"impulse.{sanitize_name(config_path.stem) or 'config'}",
+            scenarios={scenario.name: scenario for scenario in cfg.scenarios},
+            report_path=report.as_posix(),
+            redact=_redact,
+        )
+        _write_or_exit(lambda: write_junit(junit_xml, data), junit_xml)
+        _echo(f"Wrote {junit_xml}")
     if dry_run:
         _echo("Dry run: --fail-on is not applied.")
         return
-    reasons = fail_on_reasons(result, fail_on_value)
-    if reasons:
-        _echo(f"--fail-on {fail_on_value}: exit 1")
-        for reason in reasons:
-            _echo(f"  - {reason}")
-        raise typer.Exit(1)
+    for line in gate.gate_lines(found, level, code):
+        _echo(_redact(line))
+    if code:
+        raise typer.Exit(code)
 
 
 # ------------------------------------------------------------------------------------------------

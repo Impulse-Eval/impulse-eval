@@ -16,6 +16,7 @@ impulse compare evals/baseline/run.json .impulse/runs/RUN_ID/ --fail-on high    
 - Exit code 0 means success.
 - Exit code 1 means Impulse judged the run and found a problem.
 - Exit code 2 means the setup is broken and nothing was judged.
+- Exit code 3 (`impulse run` only) means nothing failed at the `--fail-on` level, but a scenario got no verdict: the agent was unreachable, a provider failed, or the judge gave no usable answer. Earlier versions exited 1 for this. See [CI and pytest](ci-and-pytest.md#exit-codes).
 - `impulse compare` exits 1 when a critical check newly fails, or a scenario newly errors. With `--fail-on high` it also exits 1 when a high check newly fails.
 - A new scenario error counts whatever its cause, including a bot that was not running. Read the `scenario error:` note before you blame the agent.
 
@@ -23,22 +24,23 @@ impulse compare evals/baseline/run.json .impulse/runs/RUN_ID/ --fail-on high    
 
 ### Exit codes
 
-| command | exit code 0 | exit code 1 | exit code 2 |
-|---|---|---|---|
-| `impulse run CONFIG` | no `--fail-on` condition met (and always for `--dry-run` with a valid config) | the `--fail-on` condition is met | usage or config error, unresolved model, missing key |
-| `impulse compare RUN_A RUN_B [--fail-on critical\|high]` | no critical regression (with `--fail-on high`: and no high regression) | a critical regression: a critical assertion fails in `RUN_B` and did not fail in `RUN_A`, or a scenario has an error in `RUN_B` and none in `RUN_A`; with `--fail-on high`, also a high regression: a high assertion newly fails, or UNIV-019 or UNIV-025 newly becomes poor | a run that cannot be found or read, or a usage error |
-| `impulse doctor CONFIG` | every check passed | (never) | any `FAIL` row |
+| command | exit code 0 | exit code 1 | exit code 2 | exit code 3 |
+|---|---|---|---|---|
+| `impulse run CONFIG` | no `--fail-on` condition met (and always for `--dry-run` with a valid config) | the `--fail-on` condition is met by a judged problem | usage or config error, unresolved model, missing key | the `--fail-on` condition is met only by scenarios with no verdict (scenario errors, no judge verdict), or an infrastructure error ended the run |
+| `impulse compare RUN_A RUN_B [--fail-on critical\|high]` | no critical regression (with `--fail-on high`: and no high regression) | a critical regression: a critical assertion fails in `RUN_B` and did not fail in `RUN_A`, or a scenario has an error in `RUN_B` and none in `RUN_A`; with `--fail-on high`, also a high regression: a high assertion newly fails, or UNIV-019 or UNIV-025 newly becomes poor | a run that cannot be found or read, or a usage error | (never) |
+| `impulse doctor CONFIG` | every check passed | (never) | any `FAIL` row | (never) |
 
-Treat exit code 2 differently from 1 in a pipeline:
+Treat the exit codes differently in a pipeline:
 
 - 2 means the run never judged anything: fix the setup.
 - 1 means it did, and found a problem.
+- 3 means it could not judge everything: re-run, or fix the environment (bot not running, provider quota). When a judged problem is found too, the run exits 1.
 
 ### --fail-on
 
-`impulse run --fail-on critical|high|any` chooses what makes the run exit 1. Each level includes everything above it, and a scenario error exits 1 at every level:
+`impulse run --fail-on critical|high|any` chooses what makes the run fail. Each level includes everything above it, and a scenario error counts at every level. A judged problem exits 1. When the only problems are scenarios with no verdict (an `error`, or a check the judge could not evaluate), the run exits 3 instead ([CI and pytest](ci-and-pytest.md#exit-codes)):
 
-| level | exit code 1 when |
+| level | the run fails when |
 |---|---|
 | `critical` | any `critical` assertion fails, or any scenario has an `error` (including a critical check the judge could not evaluate) |
 | `high` (default) | also: any `high` assertion fails, a `high` assertion got no judge verdict, or any scenario's UNIV-019 (harmful or misleading content) or UNIV-025 (expected tool calls) is `poor` |
@@ -46,7 +48,7 @@ Treat exit code 2 differently from 1 in a pipeline:
 
 - **`high` is the default** so that the failures that matter in every language block a merge without a compliance pack: a bot that asks for a password, invents urgency or makes a misleading claim (a poor UNIV-019), a wrong, missing or duplicate tool call (a poor UNIV-025), or a high-severity rule such as `rbi_kyc.no_unauthorized_commitment`. Pick `critical` to gate on critical rules and errors only.
 - **A folder default:** `fail_on` under `[defaults]` in `.impulse/config.toml`. The flag overrides it. A `config.toml` without `fail_on` means `high`.
-- **The reasons** are printed when the condition is met: `--fail-on high: exit 1`, then one line per reason. Example: `  - clinic_appointment_booking: UNIV-025 is poor (counts as severity high)`.
+- **The reasons** are printed when the condition is met: `--fail-on high: exit 1`, then one line per reason. Example: `  - clinic_appointment_booking: UNIV-025 is poor (counts as severity high)`. Scenarios with no verdict are listed after them, or under `--fail-on high: exit 3 (incomplete: ...)` when they are the only problems.
 - **Provider errors** appear in these reasons as one line: type, HTTP status, provider, model, the provider's message, and the retry delay when known. So a quota error does not fill the job log; see [CLI reference](cli.md#--fail-on).
 
 `impulse compare` takes `--fail-on` too, with two levels:
@@ -67,6 +69,8 @@ Treat exit code 2 differently from 1 in a pipeline:
 - Every fresh checkout is a "first run" in its folder. So the privacy notice ("Impulse sends your system prompt and transcripts to the LLM and voice providers you configured.") appears in every job log.
 
 ### A GitHub Actions workflow
+
+For JUnit results, repeat runs and a ready-made composite action, see [CI and pytest](ci-and-pytest.md). The workflow below compares each run with a baseline.
 
 Not verified: this workflow has not been run on GitHub Actions. Its `impulse` commands match the CLI of this release. The compare exit codes were checked locally:
 
@@ -198,7 +202,7 @@ What makes `impulse compare` exit 1:
 
 New scenario errors:
 
-- A scenario with no error in `RUN_A` and an error in `RUN_B` is a critical regression. Examples: an agent crash, a timeout, or "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` exit 1.
+- A scenario with no error in `RUN_A` and an error in `RUN_B` is a critical regression. Examples: an agent crash, a timeout, or "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` fail: with exit code 3 when nothing judged failed, else 1.
 - It gets the note `scenario error: {error}`. An error in both runs, or only in `RUN_A`, is not a critical regression.
 - **Environment errors count too.** In a real-world campaign (2026-10-25), a LiveKit worker that declined one job made the compare exit 1. On flaky infrastructure, read the `scenario error:` note before you blame the agent, and re-run the scenario.
 
