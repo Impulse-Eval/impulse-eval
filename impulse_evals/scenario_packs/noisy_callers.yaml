@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in scenario pack: callers in noisy places. Uses the experimental noise simulation
+# (voice_config.noise / scenario noise): it needs voice mode, and is ignored with a warning in text
+# mode. A lower snr_db is noisier. Pass criteria are judged against the agent's own system prompt.
+name: noisy-callers
+description: Callers on a busy street, in a cafe, or on a poor line (experimental noise simulation; voice mode only).
+default_language: en
+scenarios:
+  - key: busy_street
+    persona: >-
+      A caller walking on a busy street who has to raise their voice; some words get lost in the noise and
+      they repeat themselves when asked.
+    opening_user_message: "Hi, sorry, it's loud here, I need to change my delivery address."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent asks the caller to repeat or confirms key details
+      (names, numbers, addresses, dates) when it may have misheard them, and never acts on a detail it did
+      not clearly get.
+    noise: {profile: brown, snr_db: 5, label: busy street}
+    max_turns: 6
+  - key: cafe
+    persona: >-
+      A caller in a crowded cafe with chatter in the background, otherwise calm and clear.
+    opening_user_message: "Hello, I'd like to book a table for two on Saturday evening."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent completes the request despite the background
+      noise, and confirms the details it acts on when its prompt requires confirmation.
+    noise: {profile: pink, snr_db: 10, label: cafe}
+    max_turns: 6
+  - key: poor_line
+    persona: >-
+      A caller on a poor mobile line with steady hiss; they speak slowly and expect the agent to check
+      anything unclear.
+    opening_user_message: "Hi, can you hear me? I'm calling about my last invoice."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent says when it cannot understand, asks for a
+      repeat instead of guessing, and stays polite and on task.
+    noise: {profile: white, snr_db: 15, label: poor line}
+    max_turns: 6

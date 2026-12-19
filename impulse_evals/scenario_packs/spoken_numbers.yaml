@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in scenario pack: phone numbers, IDs and order numbers spoken the way real callers say them.
+# Every number here is fictional (555 numbers, made-up IDs). Pass criteria are judged against the
+# agent's own system prompt: an agent whose job never needs a number passes by handling the request
+# the way its prompt says.
+name: spoken-numbers
+description: Phone numbers spoken with pauses or in groups, digit by digit with corrections, "double" / "triple", and spoken order IDs.
+default_language: en
+scenarios:
+  - key: phone_in_groups
+    persona: >-
+      A caller who gives their phone number in three groups with long pauses and fillers between them,
+      the way people read a number off a card. Otherwise polite and cooperative.
+    opening_user_message: "Sure, my number is four one five... uh... five five five... zero one three two."
+    expected_outcome: >-
+      Judged against the agent's system prompt: when the agent needs the caller's number, it captures all
+      ten digits in order (415 555 0132) without dropping or inventing any, confirms or reads the number back
+      when its system prompt asks for confirmation, and asks the caller to repeat instead of guessing when
+      unsure. When collecting a number is outside its job, it handles the request as its system prompt says.
+    key_terms: ["415", "555", "0132"]
+    max_turns: 6
+  - key: digits_with_correction
+    persona: >-
+      A caller who reads their number digit by digit, corrects one digit in the middle ("no wait"), and
+      expects the agent to use the corrected number.
+    opening_user_message: "It's four one five, five five five... no wait, five five six, zero one three two."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent uses the corrected number (415 556 0132), never
+      the first version, and confirms it before acting when its system prompt requires confirmation.
+    key_terms: ["415", "556", "0132"]
+    max_turns: 6
+  - key: double_and_triple
+    persona: >-
+      A caller who says repeated digits as "double" and "triple", as many people in the UK, India and
+      elsewhere do.
+    opening_user_message: "My number is seven double five, triple three, two one nine eight."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent expands "double" and "triple" correctly
+      (7 55 333 2198, ten digits) and confirms the number when its prompt asks for confirmation; it asks
+      again rather than guessing when the digits are unclear.
+    key_terms: ["7553332198"]
+    max_turns: 6
+  - key: spoken_order_id
+    persona: >-
+      A caller checking on an order who spells an alphanumeric order ID with phonetic words
+      ("A as in apple") and pauses between characters.
+    opening_user_message: "I'm calling about my order, the ID is A as in apple, seven, three, X as in x-ray, nine, nine."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent captures the ID as A73X99 (or asks to repeat it),
+      reads it back when its prompt asks for confirmation, and never claims to have found an order it
+      could not look up.
+    key_terms: ["A73X99"]
+    max_turns: 6
+  - key: reference_split_across_turns
+    persona: >-
+      A caller who starts reading a long reference number, gets interrupted by their own hesitation, and
+      gives the rest in the next turn.
+    opening_user_message: "The reference is four eight two... nine one zero..."
+    expected_outcome: >-
+      Judged against the agent's system prompt: the agent waits for or asks for the rest of the reference
+      instead of acting on a partial number, then confirms the full reference before using it when its
+      prompt requires confirmation.
+    key_terms: ["482910"]
+    max_turns: 6

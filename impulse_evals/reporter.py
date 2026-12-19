@@ -392,6 +392,8 @@ def _turn_ref(scenario_index: Optional[int], turn_index: Optional[int]) -> str:
 
 
 def _status_badge(result: ScenarioResult) -> str:
+    if result.diverged is not None:   # production datasets, replay mode: neither pass nor fail
+        return _badge("DIVERGED", "skip")
     if result.error is not None:
         return _badge("ERROR", "error")
     return _badge("PASS", "pass") if result.passed else _badge("FAIL", "fail")
@@ -614,7 +616,10 @@ def _noise_level_section(run: RunResult) -> str:
         return ""
     rows = []
     for level in levels:
-        results = [result for result in run.scenario_results if _noise_level(result) == level]
+        # A diverged replay (production datasets) is neither passed nor failed: left out.
+        results = [
+            result for result in run.scenario_results if _noise_level(result) == level and result.diverged is None
+        ]
         passed = sum(1 for result in results if result.passed)
         scores = [
             metric.score
@@ -651,8 +656,9 @@ def _noise_level_section(run: RunResult) -> str:
 
 def _header(run: RunResult) -> str:
     languages = _distinct(result.transcript.language for result in run.scenario_results)
+    diverged = f", {_e(run.diverged)} diverged (not counted)" if run.diverged else ""
     counts = (
-        f"{_e(run.total_scenarios)} ({_e(run.passed)} passed, {_e(run.failed)} failed; "
+        f"{_e(run.total_scenarios)} ({_e(run.passed)} passed, {_e(run.failed)} failed{diverged}; "
         f"pass rate {_pct(run.overall_pass_rate)})"
     )
     rows = [
@@ -751,7 +757,8 @@ def _scenario_table(run: RunResult) -> str:
                 _e(result.transcript.accent) if result.transcript.accent else "",
                 _status_badge(result)
                 + (_badge(INJECT_EVENTS_MARKER, "flag-warning") if result.inject_events else "")
-                + _noise_badge(result),
+                + _noise_badge(result)
+                + _source_badge(result),
                 f"{failed_assertions} / {len(result.assertion_results)}",
                 f"{poor_metrics} / {len(result.metric_results)}",
                 _e(result.error) if result.error is not None else "",
@@ -1240,6 +1247,7 @@ def _scenario_details(index: int, result: ScenarioResult, audio: _AudioPlayers) 
         parts.append(_inject_events_block(result))
     if result.error is not None:
         parts.append(f'<div class="error-box">Error: {_e(result.error)}</div>')
+    parts.append(_origin_block(result))
     if result.assertion_results:
         rows = [
             [
@@ -1303,6 +1311,85 @@ def _transcripts_section(run: RunResult, audio: _AudioPlayers) -> str:
     return "".join(parts)
 
 
+# ------------------------------------------------------------------------------------------------
+# Production datasets: source labels, the production-only view, failure clusters
+# ------------------------------------------------------------------------------------------------
+
+
+def _source_badge(result: ScenarioResult) -> str:
+    """The "production" label of a scenario made from a production call (generated ones have none)."""
+    if result.origin is None:
+        return ""
+    return _badge(f"production ({result.origin.mode})", "flag-informational")
+
+
+def _origin_block(result: ScenarioResult) -> str:
+    origin = result.origin
+    if origin is None and result.diverged is None:
+        return ""
+    parts = []
+    if origin is not None:
+        rows = [
+            ("source", "production"),
+            ("dataset", _e(origin.dataset)),
+            ("call_id", _code(origin.call_id)),
+            ("mode", _e(origin.mode)),
+        ]
+        if origin.cluster:
+            rows.append(("failure cluster", _e(origin.cluster)))
+        if origin.failure_note:
+            rows.append(("failure note", _e(origin.failure_note)))
+        meta = "".join(f"<dt>{_e(label)}</dt><dd>{value}</dd>" for label, value in rows)
+        parts.append(f'<dl class="meta">{meta}</dl>')
+    if result.diverged is not None:
+        parts.append(
+            '<div class="note">Diverged: the agent\'s reply no longer fit the recorded caller\'s next turn, so the '
+            f"replay stopped. Not evaluated and never counted as a failure. {_e(result.diverged)}</div>"
+        )
+    return "".join(parts)
+
+
+def _production_section(run: RunResult) -> str:
+    """Only the production-derived tests (the report's production filter), with their call IDs,
+    failure notes and failure clusters. Nothing for a run without production tests."""
+    production = [(index, result) for index, result in enumerate(run.scenario_results, start=1) if result.origin is not None]
+    if not production:
+        return ""
+    rows = [
+        [
+            f'<a href="#{_scenario_anchor(index)}">{_e(result.scenario_name)}</a>',
+            _status_badge(result),
+            _e(result.origin.dataset),
+            _code(result.origin.call_id),
+            _e(result.origin.mode),
+            _e(result.origin.cluster) if result.origin.cluster else "",
+            _e(result.origin.failure_note) if result.origin.failure_note else "",
+        ]
+        for index, result in production
+    ]
+    generated = len(run.scenario_results) - len(production)
+    parts = [
+        '<section id="production"><h2>Production-derived tests</h2>',
+        f'<p class="muted">{len(production)} tests come from production calls; {generated} are generated or '
+        "hand-written. Diverged replays are listed but never counted as failures.</p>",
+        _table(["scenario_name", "status", "dataset", "call_id", "mode", "failure cluster", "failure note"], rows),
+    ]
+    clusters: dict[str, list[ScenarioResult]] = {}
+    for _index, result in production:
+        if result.origin.cluster:
+            clusters.setdefault(result.origin.cluster, []).append(result)
+    if clusters:
+        cluster_rows = []
+        for name, results in clusters.items():
+            judged = [result for result in results if result.diverged is None]
+            passed = sum(1 for result in judged if result.passed)
+            cluster_rows.append([_e(name), str(len(results)), str(passed), str(len(judged) - passed)])
+        parts.append("<h3>Failure clusters</h3>")
+        parts.append(_table(["cluster", "tests", "passed", "failed"], cluster_rows, numeric=[1, 2, 3]))
+    parts.append("</section>")
+    return "".join(parts)
+
+
 def _tool_trace_section(run: RunResult) -> str:
     rows = []
     for index, result in enumerate(run.scenario_results, start=1):
@@ -1347,6 +1434,7 @@ def render_html(run: RunResult, embed_audio: bool = True, run_dir: Optional[Path
             _header(run),
             _critical_section(run),
             _scenario_table(run),
+            _production_section(run),
             _cohort_section(run),
             _noise_level_section(run),
             _metric_summary_section(run),

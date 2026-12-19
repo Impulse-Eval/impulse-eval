@@ -35,6 +35,12 @@ from impulse_evals.assertions.base import PACK_RULE_IDS as PACK_RULE_IDS
 from impulse_evals.metrics.base import KNOWN_METRIC_IDS
 from impulse_evals.models import AgentTool, NoiseSettings, Scenario
 
+# Production datasets (Track A): the datasets: block, checked by load_config, read by impulse run.
+from impulse_evals.datasets.source import DatasetSource, check_dataset_sources
+
+# Built-in scenario packs (Track A): the scenario_packs: list, expanded by load_config.
+from impulse_evals.scenario_packs import ScenarioPackRef, expand_scenario_packs
+
 # ------------------------------------------------------------------------------------------------
 # Errors
 # ------------------------------------------------------------------------------------------------
@@ -276,6 +282,8 @@ class ProjectConfig(BaseModel):
     voice_config: Optional[VoiceConfig] = None   # None = text mode
     metrics: MetricsConfig = Field(default_factory=MetricsConfig)
     scenarios: list[Scenario] = []
+    datasets: list[DatasetSource] = []    # production datasets (docs/production-datasets.md)
+    scenario_packs: list[Union[str, ScenarioPackRef]] = []   # built-in packs (docs/scenario-packs.md)
     config_dir: Path                      # folder of the config file
     warnings: list[str] = []              # every config warning, in SPEC.md section 8.2 order
 
@@ -498,8 +506,11 @@ def load_config(path: str | os.PathLike[str]) -> ProjectConfig:
 
     _check_simulator(cfg)
     _check_agent(cfg)
+    # Built-in scenario packs join the scenarios before the scenario rules run (names, noise, ...).
+    cfg.scenarios.extend(expand_scenario_packs(cfg.scenario_packs))
     _check_voice_config(cfg)
     domain_warnings = _check_scenarios(cfg)
+    check_dataset_sources(cfg.datasets, cfg.config_dir)   # production datasets: shape only
 
     warnings = list(domain_warnings)
     if not cfg.metrics.enabled:
