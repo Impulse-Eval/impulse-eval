@@ -16,6 +16,7 @@ impulse run evals/config.yaml --junit-xml reports/impulse.xml       # one JUnit 
 - In the JUnit file a judged problem is a `<failure>` naming the rule and the turn, a scenario with no verdict is an `<error>`, and a dry run marks scenarios `<skipped>`.
 - `impulse run evals/config.yaml --repeat 5 --pass-rate 0.8` runs every scenario 5 times, prints each scenario's pass rate, flags flaky ones, and fails a scenario that passed fewer than 4 of 5.
 - In pytest, write `def test_refund_flow(impulse): impulse.check("evals/config.yaml", scenario="refund_flow")`, or collect every scenario as a test item with `pytest --impulse-scenarios evals/config.yaml`.
+- In GitHub Actions, the composite action `Impulse-Eval/impulse-eval` (pinned to a commit or tag) installs Impulse, runs the config, publishes the JUnit results and the report, and fails the job by exit code. It has not run on GitHub Actions yet.
 
 ## Details
 
@@ -140,6 +141,78 @@ What the plugin does not change:
 - A session that uses neither the fixture nor `--impulse-scenarios` behaves as without the plugin.
 - `-p no:impulse` disables it.
 - The models, keys and `.impulse/config.toml` are found as for `impulse run`. Tests run in the current folder, so `.impulse/runs/` is written there.
+
+### GitHub Action
+
+`action.yml` at the repository root is a composite action. It installs Impulse, runs a config, publishes the JUnit results to the job summary, uploads the run folder as an artifact, and fails the job by exit code.
+
+Not verified: this action has not run on GitHub Actions yet. Its shell steps were run locally with bash (`tests/test_github_action.py`), against Impulse installed from the local checkout: a dry run of `examples/config.yaml`, and fake commands for exit codes 0 to 3 and the install choices.
+
+```yaml
+name: agent-evals
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      IMPULSE_MODEL_PRIMARY: ${{ vars.IMPULSE_MODEL_PRIMARY }}
+      IMPULSE_MODEL_FAST: ${{ vars.IMPULSE_MODEL_FAST }}
+      IMPULSE_MODEL_SIMULATOR: ${{ vars.IMPULSE_MODEL_SIMULATOR }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # the key variable of your provider
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate the config (no model calls)
+        uses: Impulse-Eval/impulse-eval@COMMIT_SHA   # pin a commit SHA or a release tag
+        with:
+          config: evals/config.yaml
+          args: --dry-run
+          artifact-name: impulse-dry-run
+
+      - name: Run the scenarios
+        id: impulse
+        uses: Impulse-Eval/impulse-eval@COMMIT_SHA
+        with:
+          config: evals/config.yaml
+          fail-on: high
+          args: --repeat 3 --pass-rate 0.67 --concurrency 2
+```
+
+Inputs:
+
+| input | default | meaning |
+|---|---|---|
+| `config` | (required) | the config, relative to `working-directory` |
+| `fail-on` | `high` | `critical`, `high` or `any` |
+| `args` | empty | more `impulse run` arguments, split on spaces (no quoting) |
+| `version` | empty | empty: install the copy of the action at the ref you pinned; a version number such as `0.2.0`: `impulse-evals==0.2.0` from the package index; anything else is passed to pip as it is, for example a `git+https://...@TAG` URL |
+| `extras` | empty | extras to install, for example `livekit` |
+| `python-version` | `3.12` | for `actions/setup-python`; empty uses the runner's Python |
+| `working-directory` | `.` | where `impulse run` runs and writes `.impulse/runs/` |
+| `junit-path` | `$RUNNER_TEMP/impulse-junit.xml` | where the JUnit file goes |
+| `artifact-name` | `impulse-report` | the artifact name; make it unique per matrix job |
+| `upload-artifact` | `true` | upload the run folder and the JUnit file |
+
+Outputs: `exit-code`, `run-dir` (relative to `working-directory`; empty when no run folder was written), `junit-path`, and `report-path`.
+
+How it handles the known traps:
+
+- **Pinning.** Nothing is on the package index yet, so by default the action installs the Impulse of its own checkout. Pin the action to a commit SHA or a tag, and you pin Impulse.
+- **`bash -e` and exit codes.** GitHub runs each step with `bash -e`. The run step switches that off around `impulse run`, stores its exit code as an output, and always succeeds itself. The last step, "Gate on --fail-on", fails the job with the same exit code (1, 2 or 3) and an error annotation that says what it means.
+- **Finding the new run folder.** The run step lists the folders under `.impulse/runs/` before and after the run, and takes the one that is new and holds a `run.json`. An older run folder from a cache or an earlier step is never picked.
+- **`if: always()`.** The JUnit summary, the artifact upload and the gate run whatever happened before them. A failed run still uploads its report.
+- **Hidden folders.** The run folder is under `.impulse/`, and `actions/upload-artifact` (v4.4 and later) skips hidden folders unless `include-hidden-files: true` is set. The action sets it; set it too in your own upload steps.
+- **JUnit results.** `python -m impulse_evals.github_summary` writes a table of every scenario to the job summary, plus an error annotation per failed scenario and a warning annotation per scenario with no verdict (at most 10 of each). This needs no extra permissions and no third-party action. To show the results in a test-report tab instead, point a JUnit publishing action of your choice at the `junit-path` output.
+- **Injection.** Every input reaches the scripts through an environment variable, never inside the script text.
+- **Secrets.** Pass keys as job or step `env:` from repository secrets, as above. Key values are redacted from the console output, the report and the JUnit file.
+
+The local tests ran the steps with bash on Windows (MinGit's bash, which has no coreutils, so the scripts use bash built-ins only). The steps have not run on a Linux, macOS or Windows GitHub runner yet.
 
 ## Next steps
 

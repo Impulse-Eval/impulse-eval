@@ -142,6 +142,7 @@ jobs:
         with:
           name: impulse-runs
           path: .impulse/runs/
+          include-hidden-files: true   # upload-artifact v4.4+ skips hidden folders such as .impulse/
 
       - name: Gate
         run: |

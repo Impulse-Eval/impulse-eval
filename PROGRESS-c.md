@@ -14,10 +14,12 @@ Worktree `C:\Users\HP\Desktop\impulse-wt-c`, branch `feat/qa-ci`.
   (threshold in `gate.verdicts`), docs section, `tests/test_repeat_runs.py`. Full suite 3.12: 4655 passed, 15 skipped.
 - Step 23: `impulse_evals/pytest_plugin.py` (`pytest11` entry point `impulse`; fixture, `--impulse-scenarios`),
   `tests/test_pytest_plugin.py` (pytester, in-process). Full suite 3.12: 4668 passed, 15 skipped.
+- Step 25: `action.yml` (composite), `impulse_evals/github_summary.py` (job summary + annotations),
+  `tests/test_github_action.py` (runs the steps with MinGit's bash 5.3: no coreutils, so builtins only).
+  Full suite 3.12: 4691 passed, 15 skipped.
 
 ## Next
-- Step 25: `action.yml`, `impulse_evals/github_summary.py`, `tests/test_github_action.py` drafted (bash:
-  MinGit `usr/bin/sh.exe` is bash 5.3, no coreutils: scripts use builtins only).
+- Independent review of the whole diff; full suite on 3.11, 3.12, 3.14.
 
 ## Last commit
 - (see `git log`)

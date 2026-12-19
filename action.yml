@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: Apache-2.0
+# Impulse Evals as a composite GitHub Action. Not yet run on GitHub Actions: its shell steps were
+# tested locally with bash (tests/test_github_action.py). See docs/ci-and-pytest.md#github-action.
+#
+# Every step script reads its inputs from environment variables (never ${{ }} inside a script), so
+# an input value cannot inject shell code.
+name: Impulse Evals
+description: Run Impulse scenarios against a voice or chat agent, publish JUnit results and the report, and gate the job on --fail-on.
+author: Impulse Evals contributors
+branding:
+  icon: check-circle
+  color: purple
+
+inputs:
+  config:
+    description: Path of the Impulse config.yaml, relative to working-directory.
+    required: true
+  fail-on:
+    description: "critical, high, or any: the gate level of impulse run."
+    required: false
+    default: high
+  args:
+    description: "More impulse run arguments, for example --repeat 3 --pass-rate 0.67 --concurrency 2. Split on spaces."
+    required: false
+    default: ""
+  version:
+    description: "Impulse to install. Empty (default): the copy of this action at the ref you pinned. A version number such as 0.2.0: impulse-evals==0.2.0 from the package index. Anything else is passed to pip as it is (for example git+https://github.com/Impulse-Eval/impulse-eval@v0.2.0)."
+    required: false
+    default: ""
+  extras:
+    description: Optional extras to install with Impulse, for example livekit or pipecat (comma-separated).
+    required: false
+    default: ""
+  python-version:
+    description: Python version for actions/setup-python. Empty skips setup-python (use the runner's python).
+    required: false
+    default: "3.12"
+  working-directory:
+    description: Folder to run impulse in (the run folder .impulse/runs/ is created there).
+    required: false
+    default: "."
+  junit-path:
+    description: Where to write the JUnit XML (absolute, or relative to working-directory). Default $RUNNER_TEMP/impulse-junit.xml.
+    required: false
+    default: ""
+  artifact-name:
+    description: Name of the uploaded artifact (the run folder and the JUnit file). Make it unique per matrix job.
+    required: false
+    default: impulse-report
+  upload-artifact:
+    description: "true: upload the run folder and the JUnit file as an artifact, also when the run failed."
+    required: false
+    default: "true"
+
+outputs:
+  exit-code:
+    description: "impulse run's exit code: 0 pass, 1 judged problem at --fail-on, 2 setup or config error, 3 incomplete (no verdict)."
+    value: ${{ steps.run.outputs.exit-code }}
+  run-dir:
+    description: The run folder this run wrote (.impulse/runs/<run_id>/), relative to working-directory; empty when none was written.
+    value: ${{ steps.run.outputs.run-dir }}
+  junit-path:
+    description: Path of the JUnit XML file (it exists only when impulse run got that far).
+    value: ${{ steps.run.outputs.junit-path }}
+  report-path:
+    description: Path of report.html in the run folder; empty when none was written.
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      if: inputs.python-version != ''
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Impulse
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_EXTRAS: ${{ inputs.extras }}
+      run: |
+        extras="${INPUT_EXTRAS// /}"
+        suffix=""
+        if [ -n "$extras" ]; then suffix="[$extras]"; fi
+        if [ -z "$INPUT_VERSION" ]; then
+          spec="${ACTION_PATH}${suffix}"
+        elif [[ "$INPUT_VERSION" =~ ^[0-9][0-9A-Za-z.+!-]*$ ]]; then
+          spec="impulse-evals${suffix}==${INPUT_VERSION}"
+        else
+          spec="$INPUT_VERSION"
+        fi
+        echo "Installing: $spec"
+        python -m pip install --disable-pip-version-check "$spec"
+        impulse --version
+
+    - name: Run Impulse
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_JUNIT_PATH: ${{ inputs.junit-path }}
+        INPUT_WORKDIR: ${{ inputs.working-directory }}
+      run: |
+        # GitHub runs this with bash -e: switch that off around impulse so its exit code is kept.
+        set +e
+        shopt -s nullglob
+        junit="${INPUT_JUNIT_PATH:-${RUNNER_TEMP}/impulse-junit.xml}"
+        before=(.impulse/runs/*/)
+        set -f   # split the extra arguments on spaces, without expanding * or ?
+        extra=($INPUT_ARGS)
+        set +f
+        impulse run "$INPUT_CONFIG" --fail-on "$INPUT_FAIL_ON" --junit-xml "$junit" "${extra[@]}"
+        status=$?
+        # The new run folder: the one folder under .impulse/runs/ that was not there before.
+        run_dir=""
+        for dir in .impulse/runs/*/; do
+          seen=0
+          for old in "${before[@]}"; do
+            if [ "$dir" = "$old" ]; then seen=1; break; fi
+          done
+          if [ "$seen" = 0 ] && [ -f "${dir}run.json" ]; then run_dir="${dir%/}"; fi
+        done
+        report=""
+        if [ -n "$run_dir" ] && [ -f "$run_dir/report.html" ]; then report="$run_dir/report.html"; fi
+        # Later steps run in the workspace root: a relative JUnit path gets the working directory.
+        case "$junit" in
+          /* | [A-Za-z]:[\\/]*) junit_out="$junit" ;;
+          *) junit_out="${INPUT_WORKDIR%/}/$junit" ;;
+        esac
+        {
+          echo "exit-code=$status"
+          echo "run-dir=$run_dir"
+          echo "junit-path=$junit_out"
+          echo "report-path=$report"
+        } >> "$GITHUB_OUTPUT"
+        echo "impulse run exited $status"
+        exit 0
+
+    - name: Publish the JUnit results
+      if: always() && steps.run.outputs.junit-path != ''
+      continue-on-error: true   # a summary problem never hides the gate below
+      shell: bash
+      env:
+        JUNIT_PATH: ${{ steps.run.outputs.junit-path }}
+      run: python -m impulse_evals.github_summary "$JUNIT_PATH" --summary "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload the report
+      if: always() && inputs.upload-artifact == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          ${{ steps.run.outputs.run-dir && format('{0}/{1}', inputs.working-directory, steps.run.outputs.run-dir) || '' }}
+          ${{ steps.run.outputs.junit-path }}
+        if-no-files-found: warn
+        include-hidden-files: true   # the run folder is under .impulse/, which v4.4+ skips by default
+
+    - name: Gate on --fail-on
+      if: always()
+      shell: bash
+      env:
+        STATUS: ${{ steps.run.outputs.exit-code }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        case "$STATUS" in
+          0) echo "Impulse: no problem at --fail-on $INPUT_FAIL_ON." ;;
+          1) echo "::error title=Impulse::problems at or above --fail-on $INPUT_FAIL_ON (exit 1); see the JUnit results and the report artifact"; exit 1 ;;
+          2) echo "::error title=Impulse::setup or config error (exit 2); nothing was judged; see the Run Impulse step log"; exit 2 ;;
+          3) echo "::error title=Impulse::incomplete run (exit 3): a scenario got no verdict (agent unreachable, provider outage, or no usable judge answer)"; exit 3 ;;
+          "") echo "::error title=Impulse::impulse run did not run (the install step failed?)"; exit 1 ;;
+          *) echo "::error title=Impulse::impulse run exited $STATUS"; exit 1 ;;
+        esac

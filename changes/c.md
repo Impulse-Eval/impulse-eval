@@ -13,6 +13,7 @@ For `docs/changelog.md`, under "Unreleased":
 
 - `impulse run --repeat N`: every scenario runs N times in one run folder (`name #1` ... `name #N`); the console, `repeat.json`, the JUnit file and a run warning per flaky scenario show the pass rate per scenario and flag **flaky** scenarios (at least one repeat passed and one failed). `--pass-rate R` (0-1, default 1) is the pass rate each scenario needs at the `--fail-on` level; the existing levels keep their exact meaning. Repeats with no verdict are never counted as passes or fails: when they could decide the threshold, the scenario has no verdict (exit 3). See [CI and pytest](ci-and-pytest.md#repeat-runs-and-flaky-scenarios).
 - A pytest plugin (entry point `pytest11`, name `impulse`): the `impulse` fixture (`impulse.run`, `impulse.check`, `impulse.assert_passed`) gates like `impulse run --fail-on`; a scenario with no verdict raises `ImpulseInconclusive` (or skips with `impulse_inconclusive = skip`), never a pass and never an `AssertionError`. `pytest --impulse-scenarios evals/config.yaml` collects one test item per scenario (the config runs once). Loading the plugin imports only pytest and the standard library; `-p no:impulse` disables it. See [CI and pytest](ci-and-pytest.md#pytest-plugin).
+- A composite GitHub Action (`action.yml` at the repository root): installs Impulse (by default the copy at the action ref you pin; or a version / pip spec), runs a config with `--junit-xml`, writes the JUnit results to the job summary with error / warning annotations (`python -m impulse_evals.github_summary`), uploads the run folder and the JUnit file as an artifact (`if: always()`), and fails the job with Impulse's exit code in a final gate step. Not yet run on GitHub Actions; its shell steps are tested locally with bash. See [CI and pytest](ci-and-pytest.md#github-action).
 
 ### Changed
 
@@ -24,6 +25,8 @@ For `docs/changelog.md`, under "Unreleased":
 - In "What comes first", drop "Repeated samples per scenario, " (built: `impulse run --repeat N --pass-rate R`).
 - Remove the table row "Repeated samples per scenario" (built). If the roadmap keeps a "Done" list, add: "Repeat runs with a pass rate per scenario and flaky flags (`--repeat`, `--pass-rate`)".
 - Keep as planned (honest): "Repeat runs: interleave repeats over time / a per-scenario `repeat:` key in config.yaml" (not built; only the CLI flag exists).
+- Add as planned: "GitHub Action: verify on real GitHub runners (Linux, macOS, Windows) and publish it to the Marketplace once a release is tagged" (the action exists but has not run on GitHub Actions).
+- Add as planned: "`impulse compare`: a separate exit code for newly erroring scenarios" (only if the user answers the question below with yes).
 
 ## README
 
@@ -40,6 +43,8 @@ Add to the docs navigation in `docs/index.md`, next to "CI integration":
 ```markdown
 - [CI and pytest](ci-and-pytest.md): JUnit XML, exit codes (0 / 1 / 2 / 3), repeat runs and flaky scenarios, the pytest plugin, and the GitHub Action.
 ```
+
+Also: `action.yml` is a new root file. The sdist exclude list in `pyproject.toml` does not exclude it (harmless); `.github/workflows/ci.yml` is unchanged (no job runs the action).
 
 Nav footer for `docs/ci-and-pytest.md` (not added, because it needs the neighbouring pages' footers changed too): place it after `ci-integration.md` (Previous: CI integration, Next: Calibration), and change the footer of `docs/ci-integration.md` to point Next to `ci-and-pytest.md`.
 
@@ -101,6 +106,7 @@ Add to the "reading results" / exit-code part of `skills/impulse-evals/SKILL.md`
 - `--junit-xml PATH` writes one JUnit test case per scenario (failure = judged problem with rule and turn; error = no verdict; skipped = dry run).
 - Flaky results: `impulse run CONFIG --repeat 3` (one run folder; `repeat.json` has the pass rate per scenario and a `flaky` flag). Gate with `--pass-rate 0.67` to tolerate one failure in three. Suggest `--dry-run --repeat N` first: N repeats cost N times the model calls.
 - pytest: the `impulse` fixture is available in every test once impulse-evals is installed: `impulse.check("evals/config.yaml", scenario="name")` (fails on a judged problem at `--fail-on high`; raises `ImpulseInconclusive` when there is no verdict). `pytest --impulse-scenarios evals/config.yaml` runs every scenario as a test item.
+- GitHub Actions: `uses: Impulse-Eval/impulse-eval@<sha or tag>` with `config:`, `fail-on:`, `args:` (see docs/ci-and-pytest.md#github-action); keys go in the job `env:` from secrets. Say plainly that the action has not been verified on GitHub Actions yet.
 ```
 
 ## Needs from other tracks
