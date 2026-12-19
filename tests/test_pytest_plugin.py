@@ -8,6 +8,7 @@ does not use it must behave exactly as before. Inner sessions run with ``pyteste
 so the outer ``llm_router`` mock answers their judge and simulator calls.
 """
 
+import os
 import subprocess
 import sys
 from importlib.metadata import entry_points
@@ -16,6 +17,9 @@ import pytest
 from conftest import KEY_ENV_VARS, MODEL_ENV_VARS, ImpulseProject
 
 pytest_plugins = ("pytester",)
+pytestmark = pytest.mark.skipif(
+    bool(os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD")), reason="entry-point plugins are not loaded (PYTEST_DISABLE_PLUGIN_AUTOLOAD)"
+)
 
 
 @pytest.fixture(autouse=True)
@@ -207,3 +211,18 @@ def test_a_config_error_is_a_collection_error(project, pytester):
     result = pytester.runpytest("--impulse-scenarios", "config.yaml")
     assert result.ret == pytest.ExitCode.INTERRUPTED
     result.stdout.fnmatch_lines(["*scenarios[[]0[]].metrics[[]0[]]*"])
+
+
+def test_assert_passed_never_passes_a_run_that_only_diverged(request, run_builder):
+    from impulse_evals.models import ScenarioResult
+    from impulse_evals.pytest_plugin import ImpulseFixture
+
+    class Replay(ScenarioResult):
+        outcome: str = "diverged"
+
+    b = run_builder
+    replayed = Replay(**b.scenario_result("replayed").model_dump())
+    fixture = ImpulseFixture(request)
+    with pytest.raises(pytest.skip.Exception, match="diverged"):
+        fixture.assert_passed(b.run([replayed]))
+    fixture.assert_passed(b.run([replayed, b.scenario_result("plain")]))   # a real pass alongside: passes

@@ -121,6 +121,7 @@ def test_whole_suite_at_critical(impulse):
 - `impulse.run(config=None, scenario=None)` runs the config (or one scenario of it) like `impulse run`, writes `.impulse/runs/<run_id>/`, and returns the `RunResult`. It never gates.
 - `impulse.check(config=None, scenario=None, fail_on=None)` runs, then gates like `impulse run --fail-on`. A judged problem at the level raises `AssertionError`, with one line per problem naming the rule and the turn.
 - A scenario with no verdict (a scenario error, a provider outage, an unusable judge answer) raises `ImpulseInconclusive`. That is not an `AssertionError`, because nothing was judged, but the test does not pass either. To skip such tests instead, set `impulse_inconclusive = skip` in the pytest ini file.
+- A run whose every scenario is a diverged replay skips the test: nothing was judged, so it is not a pass.
 - `impulse.assert_passed(run, fail_on=None)` applies the same gate to a run you already have. `impulse.assert_no_critical(run)` is the older `--fail-on critical` helper from `impulse_evals.testing`.
 - Every run's ID is added to the test's `user_properties` as `impulse_run_id`, so pytest's own `--junitxml` file names the run folder.
 

@@ -196,6 +196,9 @@ class ImpulseFixture:
         found = gate.verdicts(gate.single_run_groups(run), level)
         code = gate.exit_code(found)
         if code == gate.EXIT_PASSED:
+            if found and not any(verdict.outcome == gate.PASS for verdict in found):   # every one diverged
+                _raise_for("diverged", [f"{verdict.name}: diverged" for verdict in found], level=level,
+                           run_id=run.run_id, mode=self.inconclusive)
             return
         outcome = "fail" if code == gate.EXIT_FAILED else "inconclusive"
         lines: list[str] = []
