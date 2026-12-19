@@ -35,7 +35,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from impulse_evals.server.jobs import Executor, QueueFull, RunManager, RunRequest
-from impulse_evals.server.settings import PathError, ServerSettings, safe_relative_file
+from impulse_evals.server.settings import (
+    PathError,
+    ServerSettings,
+    is_loopback,
+    safe_relative_file,
+)
 
 __all__ = ["BodyLimit", "RunBody", "create_app", "server_redactor"]
 
@@ -100,34 +105,69 @@ class BodyLimit:
                 if declared > limit:
                     await self._reject(send, limit)
                     return
+        problem = self._origin_problem(scope)
+        if problem is not None:
+            response = JSONResponse({"detail": problem}, status_code=403)
+            await response({"type": "http"}, _no_receive, send)
+            return
         received = 0
-        started = False
+        exceeded = False
+        replaced = False
 
         async def counting_receive() -> Message:
-            nonlocal received
+            nonlocal received, exceeded
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > limit:
+                    exceeded = True
                     raise _TooLarge()
             return message
 
-        async def tracking_send(message: Message) -> None:
-            nonlocal started
-            if message["type"] == "http.response.start":
-                started = True
+        async def guarded_send(message: Message) -> None:
+            # A body parser turns the _TooLarge error into its own 400: answer 413 instead.
+            nonlocal replaced
+            if exceeded:
+                if message["type"] == "http.response.start" and not replaced:
+                    replaced = True
+                    await self._reject(send, limit)
+                return
             await send(message)
 
         try:
-            await self.app(scope, counting_receive, tracking_send)
+            await self.app(scope, counting_receive, guarded_send)
         except _TooLarge:
-            if not started:
+            if not replaced:
                 await self._reject(send, limit)
+
+    def _origin_problem(self, scope: Scope) -> Optional[str]:
+        """Browsers: on a loopback server only a loopback ``Host`` is answered (DNS rebinding), and
+        without a token a request from a web page of another origin is refused (cross-site requests)."""
+        headers = {name.decode("latin-1").lower(): value.decode("latin-1") for name, value in scope.get("headers") or []}
+        if is_loopback(self.settings.host) and not is_loopback(_host_name(headers.get("host", ""))):
+            return "this server answers only on 127.0.0.1 / localhost"
+        origin = headers.get("origin")
+        if self.settings.token is None and origin and origin != "null":
+            from urllib.parse import urlsplit
+
+            if not is_loopback(urlsplit(origin).hostname or ""):
+                return "cross-site requests are refused (set IMPULSE_SERVER_TOKEN to use the API from other origins)"
+        elif self.settings.token is None and origin == "null":
+            return "cross-site requests are refused"
+        return None
 
     @staticmethod
     async def _reject(send: Send, limit: int) -> None:
         response = JSONResponse({"detail": f"request body too large (limit {limit} bytes)"}, status_code=413)
         await response({"type": "http"}, _no_receive, send)
+
+
+def _host_name(value: str) -> str:
+    """The host part of a ``Host`` header (``[::1]:8787`` -> ``[::1]``, ``localhost:8787`` -> ``localhost``)."""
+    value = value.strip()
+    if value.startswith("["):
+        return value[: value.find("]") + 1] if "]" in value else value
+    return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
 
 
 async def _no_receive() -> Message:
@@ -282,13 +322,25 @@ def create_app(
         file: UploadFile = File(..., description="Calls: Impulse JSONL, CSV, LiveKit or Pipecat JSON (see docs/production-datasets.md)."),
         name: str = Form(..., description="Dataset name (letters, digits, '.', '_', '-')."),
         format: str = Form("auto", description="auto, jsonl, csv, livekit or pipecat."),
+        overwrite: bool = Form(False, description="Replace an existing dataset of that name (its triage and clusters are dropped)."),
     ) -> dict[str, Any]:
         """Import calls exactly like impulse dataset import: validated, PII redacted locally, only the
-        redacted copy is kept (always redacted through the API)."""
-        from impulse_evals.server.uploads import UploadError, import_upload
+        redacted copy is kept (always redacted through the API). One import at a time."""
+        from impulse_evals.server.uploads import (
+            DatasetExists,
+            UploadBusy,
+            UploadError,
+            import_upload,
+        )
 
         try:
-            return import_upload(settings, file.file, file.filename or "", name, format=format, secret_redact=redact)
+            return import_upload(
+                settings, file.file, file.filename or "", name, format=format, secret_redact=redact, overwrite=overwrite
+            )
+        except DatasetExists as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except UploadBusy as exc:
+            raise HTTPException(status_code=503, detail=str(exc), headers={"Retry-After": "5"}) from None
         except UploadError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
 

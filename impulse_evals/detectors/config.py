@@ -189,6 +189,20 @@ class DetectifCallAnswerConfig(_DetectifBase):
         return value
 
 
+def detector_config_problems(detectors: list[Any], voice_mode: bool) -> list[tuple[str, str]]:
+    """``(field, message)`` for entries that cannot work as configured: a detector with a threshold
+    that runs on a run's audio needs voice mode (in text mode it would never have a verdict)."""
+    problems = []
+    for index, entry in enumerate(detectors):
+        if entry.enabled and entry.threshold is not None and getattr(entry, "audio", None) is not None and not voice_mode:
+            problems.append((
+                f"detectors[{index}].threshold",
+                "a detector with a threshold needs voice mode (voice_config): text mode has no audio, so it "
+                "could never give a verdict; remove the threshold (report-only) or add voice_config",
+            ))
+    return problems
+
+
 DetectorConfig = Annotated[
     Union[SNRDetectorConfig, HTTPDetectorConfig, DetectifDeepfakeConfig, DetectifCallAnswerConfig],
     Field(discriminator="detector"),

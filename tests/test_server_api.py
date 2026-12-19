@@ -66,7 +66,7 @@ def _client(root, executor=None, **kwargs):
     from impulse_evals.server.app import create_app
 
     app = create_app(_settings(root, **kwargs), executor=executor or FakeExecutor(root))
-    return TestClient(app), app
+    return TestClient(app, base_url="http://127.0.0.1:8787"), app
 
 
 def _auth():
@@ -374,19 +374,27 @@ def test_run_with_uploaded_dataset_writes_and_removes_a_derived_config(project):
         def __call__(self, request, job_id):
             from impulse_evals.server import jobs
 
-            real_run = jobs.subprocess.run
+            real_popen = jobs.subprocess.Popen
 
-            def fake_run(args, **kwargs):
-                config = Path(args[4])
-                seen["text"] = config.read_text(encoding="utf-8")
-                seen["path"] = config
-                return type("Done", (), {"returncode": 2, "stdout": b"Error: test\n"})()
+            class FakePopen:
+                returncode = 2
 
-            jobs.subprocess.run = fake_run
+                def __init__(self, args, **kwargs):
+                    config = Path(args[4])
+                    seen["text"] = config.read_text(encoding="utf-8")
+                    seen["path"] = config
+
+                def communicate(self, timeout=None):
+                    return b"Error: test\n", None
+
+                def kill(self):
+                    pass
+
+            jobs.subprocess.Popen = FakePopen
             try:
                 return super().__call__(request, job_id)
             finally:
-                jobs.subprocess.run = real_run
+                jobs.subprocess.Popen = real_popen
 
     app.state.runs.executor = Capture(app.state.settings)
     missing = client.post("/runs", json={"config": "config.yaml", "dataset": "other"}, headers=_auth())
@@ -395,6 +403,98 @@ def test_run_with_uploaded_dataset_writes_and_removes_a_derived_config(project):
     assert job["status"] == "config_error"
     assert "name: prod" in seen["text"] and "prod.jsonl" in seen["text"]
     assert seen["path"].parent == project.resolve() and not seen["path"].exists()
+    _finish(app)
+
+
+# ---------------------------------------------------------------------------------------------
+# Review fixes: browsers, run IDs, overwrites, chunked bodies, crashes
+# ---------------------------------------------------------------------------------------------
+
+
+def test_loopback_server_refuses_other_host_headers(project):
+    """DNS rebinding: a page whose domain points at 127.0.0.1 sends its own Host header."""
+    client, app = _client(project, token=None)
+    assert client.get("/runs", headers={"Host": "evil.example:8787"}).status_code == 403
+    assert client.get("/runs", headers={"Host": "localhost:8787"}).status_code == 200
+    assert client.get("/runs", headers={"Host": "[::1]:8787"}).status_code == 200
+    _finish(app)
+
+
+def test_without_token_cross_site_requests_are_refused(project):
+    executor = FakeExecutor(project)
+    client, app = _client(project, token=None, executor=executor)
+    for origin in ("https://evil.example", "null"):
+        response = client.post("/datasets", headers={"Origin": origin}, data={"name": "x"}, files={"file": ("a.jsonl", b"{}", "text/plain")})
+        assert response.status_code == 403
+        assert client.post("/runs", headers={"Origin": origin}, json={"config": "config.yaml"}).status_code == 403
+    assert executor.requests == []
+    assert client.get("/runs", headers={"Origin": "http://127.0.0.1:8787"}).status_code == 200
+    _finish(app)
+
+
+def test_the_last_run_line_counts_and_run_json_must_match(project):
+    other = "20261220T110000Z-000000"
+    output = f"Run {other} (text mode): agent printed this\nRun {RUN_ID} (text mode): 2 scenarios\n"
+    client, app = _client(project, executor=FakeExecutor(project, output=output))
+    job = _wait(client, client.post("/runs", json={"config": "config.yaml"}, headers=_auth()).json()["id"])
+    assert job["run_id"] == RUN_ID and job["status"] == "passed"
+    _finish(app)
+
+    class Mismatch(FakeExecutor):
+        def __call__(self, request, job_id):
+            result = super().__call__(request, job_id)
+            path = self.root / ".impulse" / "runs" / RUN_ID / "run.json"
+            path.write_text(json.dumps({"run_id": other}), encoding="utf-8")
+            return result
+
+    client, app = _client(project, executor=Mismatch(project))
+    job = _wait(client, client.post("/runs", json={"config": "config.yaml"}, headers=_auth()).json()["id"])
+    assert job["status"] == "error" and job["run_id"] is None
+    assert client.get(f"/runs/{job['id']}/report", headers=_auth()).status_code == 404
+    _finish(app)
+
+
+def test_unexpected_crash_is_error_not_config_error(project, monkeypatch):
+    from impulse_evals.server import jobs
+
+    class FakePopen:
+        returncode = 2
+
+        def __init__(self, args, **kwargs):
+            pass
+
+        def communicate(self, timeout=None):
+            return b"Error: unexpected error: RuntimeError: boom\n", None
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", FakePopen)
+    client, app = _client(project)
+    app.state.runs.executor = jobs.SubprocessRunExecutor(app.state.settings)
+    job = _wait(client, client.post("/runs", json={"config": "config.yaml"}, headers=_auth()).json()["id"])
+    assert job["status"] == "error" and "unexpected" in job["message"]
+    _finish(app)
+
+
+def test_dataset_upload_needs_overwrite_to_replace(project):
+    client, app = _client(project)
+    files = {"file": ("c.jsonl", CALLS.encode("utf-8"), "text/plain")}
+    assert client.post("/datasets", headers=_auth(), data={"name": "prod"}, files=files).status_code == 201
+    again = client.post("/datasets", headers=_auth(), data={"name": "prod"}, files=files)
+    assert again.status_code == 409 and "overwrite" in again.json()["detail"]
+    assert client.post("/datasets", headers=_auth(), data={"name": "prod", "overwrite": "true"}, files=files).status_code == 201
+    _finish(app)
+
+
+def test_chunked_oversized_body_is_413(project):
+    client, app = _client(project, max_json_bytes=1000)
+
+    def chunks():
+        yield b'{"config": "'
+        for _ in range(10):
+            yield b"a" * 500
+        yield b'"}'
+
+    response = client.post("/runs", content=chunks(), headers={**_auth(), "content-type": "application/json"})
+    assert response.status_code == 413
     _finish(app)
 
 

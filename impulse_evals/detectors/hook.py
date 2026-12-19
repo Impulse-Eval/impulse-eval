@@ -129,9 +129,11 @@ async def run_detectors(
         if kind is None:   # the Detectif detectors: real recordings only, unless asked
             outcome.warnings.append(RUN_AUDIO_NOTE.format(detector=entry.detector))
             continue
-        if not transcript.voice_mode:   # a config warning says so too; never an error
+        if not transcript.voice_mode:   # report-only here: load_config refuses a threshold without voice mode
             outcome.metrics.append(skipped_metric(metric_id, name, TEXT_MODE_REASON, report_only=report_only))
             outcome.warnings.append(TEXT_MODE_WARNING)
+            if not report_only and outcome.error is None:   # belt and braces: never a silent pass
+                outcome.error = f"detector {metric_id} has a threshold but there is no audio in text mode: no verdict"
             continue
         try:
             audio = run_audio(kind, transcript, run_dir)

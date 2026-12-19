@@ -18,6 +18,7 @@ import math
 import os
 import time
 import uuid
+import weakref
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Literal, Optional
@@ -76,17 +77,16 @@ class RateLimiter:
                 await self._sleep(max(0.05, 60.0 - (now - self._starts[0])))
 
 
-_LIMITERS: dict[tuple[int, str], RateLimiter] = {}
+# Per event loop (weakly held: a finished asyncio.run's limiters go with its loop).
+_LIMITERS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, RateLimiter]] = weakref.WeakKeyDictionary()
 
 
 def limiter(key: str, max_per_minute: int, max_concurrent: int) -> RateLimiter:
     """The shared limiter of ``key`` in the running event loop (the first caller's limits apply)."""
-    loop = asyncio.get_running_loop()
-    for stale in [item for item in _LIMITERS if item[0] != id(loop)]:
-        _LIMITERS.pop(stale, None)   # a finished asyncio.run's limiters
-    found = _LIMITERS.get((id(loop), key))
+    per_loop = _LIMITERS.setdefault(asyncio.get_running_loop(), {})
+    found = per_loop.get(key)
     if found is None:
-        found = _LIMITERS[(id(loop), key)] = RateLimiter(max_per_minute, max_concurrent)
+        found = per_loop[key] = RateLimiter(max_per_minute, max_concurrent)
     return found
 
 
@@ -128,6 +128,7 @@ async def post_with_retries(
     idempotency_key: Optional[str] = None,
     sleep: Sleep = asyncio.sleep,
     on_retry: Optional[Callable[[str], None]] = None,
+    retry_statuses: tuple[int, ...] = RETRY_STATUSES,
 ) -> Any:
     """The final response of one upload (retried as the module docstring says). Raises
     ``DetectorUnavailable`` when every attempt failed with a retryable error or a network error."""
@@ -146,7 +147,7 @@ async def post_with_retries(
         except httpx.TransportError as exc:
             last = f"network error ({type(exc).__name__})"
         else:
-            if response.status_code not in RETRY_STATUSES:
+            if response.status_code not in retry_statuses:
                 return response
             last = error_code(response)
         if attempt < max_retries:

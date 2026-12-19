@@ -110,6 +110,7 @@ def test_valid_detector_entries_load(impulse_project):
             {"detector": "detectif_call_answer", "enabled": False},
             {"detector": "detectif_deepfake", "audio": "caller", "allow_synthetic_audio": True},
         ],
+        voice_config=_voice_config(),
     )
     cfg = impulse_project.load()
     assert [entry.detector for entry in cfg.detectors] == ["snr", "http", "detectif_deepfake", "detectif_call_answer", "detectif_deepfake"]
@@ -334,9 +335,14 @@ async def test_no_detectors_means_no_detector_results(impulse_project, llm_route
 
 @pytest.mark.asyncio
 async def test_text_mode_skips_detectors_without_changing_the_verdict(impulse_project, llm_router):
+    from impulse_evals.config import ConfigError
+
     impulse_project.write_config(
         [impulse_project.scenario("s1", max_turns=1)], detectors=[{"detector": "snr", "threshold": 20}],
     )
+    with pytest.raises(ConfigError, match="needs voice mode"):   # a threshold could never have a verdict
+        impulse_project.load()
+    impulse_project.write_config([impulse_project.scenario("s1", max_turns=1)], detectors=[{"detector": "snr"}])
     result = await _run(impulse_project.load())
     scenario = result.scenario_results[0]
     metric = _metric(result, "VOICE-041")

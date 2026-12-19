@@ -22,6 +22,7 @@ that was queued or running when the server stopped becomes ``error``.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -57,6 +58,7 @@ LOG_TAIL_LINES = 40
 FINISHED_STATUSES = ("passed", "failed", "inconclusive", "config_error", "validated", "error")
 STATUS_BY_EXIT = {0: "passed", 1: "failed", 2: "config_error", 3: "inconclusive"}
 STOPPED_MESSAGE = "the server stopped before this run finished"
+UNEXPECTED_LINE = "Error: unexpected error:"   # cli._guarded: exit 2 for a crash, not a config problem
 
 
 def _now() -> str:
@@ -163,6 +165,17 @@ class SubprocessRunExecutor:
 
     def __init__(self, settings: ServerSettings) -> None:
         self.settings = settings
+        self._processes: set[subprocess.Popen[bytes]] = set()
+        self._lock = threading.Lock()
+
+    def stop_all(self) -> None:
+        """Stop every running run (server shutdown). Only the direct child is stopped; processes an
+        agent started itself may keep running."""
+        with self._lock:
+            processes = list(self._processes)
+        for process in processes:
+            with contextlib.suppress(OSError):
+                process.kill()
 
     def command(self, request: RunRequest, config: Path) -> list[str]:
         args = [sys.executable, "-m", "impulse_evals", "run", str(config), "--reporter", "all"]
@@ -186,32 +199,57 @@ class SubprocessRunExecutor:
             environment = {key: value for key, value in os.environ.items() if key != TOKEN_ENV}
             environment["PYTHONIOENCODING"] = "utf-8"
             environment.setdefault("NO_COLOR", "1")
+            process = subprocess.Popen(
+                self.command(request, derived or request.config),
+                cwd=self.settings.root,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            with self._lock:
+                self._processes.add(process)
             try:
-                completed = subprocess.run(
-                    self.command(request, derived or request.config),
-                    cwd=self.settings.root,
-                    env=environment,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    timeout=self.settings.run_timeout_s,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired as exc:
-                output = exc.output.decode("utf-8", "replace") if isinstance(exc.output, bytes) else ""
-                return ExecResult(None, _run_id(output), output, f"the run took longer than {self.settings.run_timeout_s:g} s and was stopped")
-            output = completed.stdout.decode("utf-8", "replace") if completed.stdout else ""
-            return ExecResult(completed.returncode, _run_id(output), output)
+                try:
+                    stdout, _ = process.communicate(timeout=self.settings.run_timeout_s)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    stdout, _ = process.communicate()
+                    output = stdout.decode("utf-8", "replace") if stdout else ""
+                    return ExecResult(None, _run_id(output), output, f"the run took longer than {self.settings.run_timeout_s:g} s and was stopped")
+            finally:
+                with self._lock:
+                    self._processes.discard(process)
+            output = stdout.decode("utf-8", "replace") if stdout else ""
+            code = process.returncode
+            if code == 2 and UNEXPECTED_LINE in output:
+                return ExecResult(None, _run_id(output), output, "impulse run stopped on an unexpected error; see log_tail")
+            return ExecResult(code if code is not None and code >= 0 else None, _run_id(output), output)
         finally:
             if derived is not None:
                 derived.unlink(missing_ok=True)
 
 
 def _run_id(output: str) -> Optional[str]:
+    """The run ID of impulse run's summary line, which is printed last: the last match counts (an
+    agent's own output earlier on the same stdout cannot point the job at another run)."""
+    found = None
     for match in RUN_LINE_RE.finditer(output or ""):
         if RUN_ID_RE.fullmatch(match.group(1)):
-            return match.group(1)
-    return None
+            found = match.group(1)
+    return found
+
+
+def _run_json_matches(run_dir: Path, run_id: str, started_at: Optional[str]) -> bool:
+    """run.json exists, names ``run_id``, and was written by a run that started with this job."""
+    try:
+        data = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict) or data.get("run_id") != run_id:
+        return False
+    timestamp = data.get("timestamp")
+    return not (started_at and isinstance(timestamp, str) and timestamp < started_at)
 
 
 Executor = Callable[[RunRequest, str], ExecResult]
@@ -316,7 +354,9 @@ class RunManager:
             job.exit_code = result.exit_code
             job.run_id = result.run_id if result.run_id and RUN_ID_RE.fullmatch(result.run_id) else None
             run_dir = self.run_dir(job)
-            run_found = run_dir is not None and (run_dir / "run.json").is_file()
+            run_found = run_dir is not None and job.run_id is not None and _run_json_matches(run_dir, job.run_id, job.started_at)
+            if not run_found:
+                job.run_id = None   # never serve another run's report
             job.status = status_for(result.exit_code, dry_run=request.dry_run, run_found=run_found)
             job.summary = _summary(run_dir) if run_found and run_dir is not None else None
             job.message = self.redact(result.message) if result.message else _message(job.status, result.exit_code)
@@ -325,7 +365,12 @@ class RunManager:
         self._save(job)
 
     def shutdown(self, wait: bool = False) -> None:
-        self._pool.shutdown(wait=wait, cancel_futures=True)
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        stop = getattr(self.executor, "stop_all", None)
+        if not wait and callable(stop):
+            stop()   # Ctrl+C: do not wait for running runs (they end as "error" on the next start)
+        if wait:
+            self._pool.shutdown(wait=True)
 
 
 def _summary(run_dir: Path) -> Optional[dict[str, Any]]:

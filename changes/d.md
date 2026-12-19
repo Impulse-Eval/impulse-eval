@@ -69,7 +69,7 @@ The self-hosted API ([API server](api-server.md)); needs `pip install "impulse-e
 | `--run-timeout` | `3600` | seconds before a run is stopped |
 | `--allow-no-token` | off | listen on a non-loopback address without a token (unsafe) |
 
-Exit 2 when the extra is missing, `--root` is not a folder, or a non-loopback `--host` has no token without `--allow-no-token`.
+Exit 2 when the extra is missing, `--root` is not a folder, or a non-loopback `--host` has no token without `--allow-no-token`. `POST /datasets` takes `overwrite=true` to replace an existing dataset (409 otherwise).
 
 ### impulse dataset detect
 
@@ -164,5 +164,6 @@ Only with a Detectif detector or an HTTP detector enabled: then the recordings g
 - `POST /runs` accepts only config files already in the server folder (a config names agent code that Impulse imports, so accepting configs over HTTP would let any token holder run code). Is that the right default, or should an opt-in `--allow-inline-config` exist?
 - Noesis answers `final: null` when no speech was heard. Impulse treats that as `unknown` (the call is triaged as usual) rather than `no_answer`, because a recording with only silence may still be an agent problem. Should "no speech heard" count as `no_answer` and be excluded?
 - The call-answer labels `call_screener` and `ai_agent` (in the live docs, not in the spec) stay `unknown` in triage (not excluded). Should an AI agent or a call screener answering count as "did not reach a person"?
+- A detector with a threshold fails a scenario only at `--fail-on any` (detector metrics are not severity high), but when it is unavailable the scenario has no verdict at every level (exit 3), so a broken gating detector never goes unnoticed. Keep this, or should detectors get a `severity` (so a crossing can gate at `high` too, and an unavailable one only at that level)?
 - The deepfake check on real recordings sends only the caller's speech (by turn timestamps, or a stereo channel via `remote_channel`); mono recordings without timestamps are not sent. OK, or should a mixed recording be sent with a warning?
 ```

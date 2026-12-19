@@ -52,15 +52,42 @@ class AudioInput:
     call_id: Optional[str] = None
     caller_segments_ms: list[tuple[int, int]] = field(default_factory=list)   # dataset calls: caller turns
 
-    def read_bytes(self) -> bytes:
+    def read_bytes(self, max_seconds: Optional[float] = None) -> bytes:
+        """The audio file's bytes; with ``max_seconds``, a PCM WAV file is read only up to that point
+        (long call recordings are never loaded whole when a detector needs only their start)."""
         if self.wav is not None:
             return self.wav
         if self.path is None:
             raise DetectorUnavailable("no audio")
+        if max_seconds is not None:
+            prefix = _wav_prefix(self.path, max_seconds)
+            if prefix is not None:
+                return prefix
         try:
             return self.path.read_bytes()
         except OSError as exc:
             raise DetectorUnavailable(f"cannot read the audio file ({type(exc).__name__})") from None
+
+
+def _wav_prefix(path: Path, max_seconds: float) -> Optional[bytes]:
+    """The first ``max_seconds`` of a PCM WAV file as WAV bytes, or None (not a WAV the standard
+    library reads: the caller then reads the whole file)."""
+    import io
+    import wave
+
+    try:
+        with wave.open(str(path), "rb") as source:
+            params = source.getparams()
+            frames = source.readframes(min(source.getnframes(), int(max_seconds * source.getframerate()) + 1))
+    except (OSError, EOFError, wave.Error):
+        return None
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as target:
+        target.setnchannels(params.nchannels)
+        target.setsampwidth(params.sampwidth)
+        target.setframerate(params.framerate)
+        target.writeframes(frames)
+    return buffer.getvalue()
 
 
 @dataclass

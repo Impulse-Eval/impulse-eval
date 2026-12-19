@@ -39,8 +39,8 @@ impulse dataset triage prod --config config.yaml          # voicemail, IVR and u
 - **Off by default.** No `detectors:` block, no detector runs, and nothing changes in reports.
 - **Report-only by default.** Without `threshold` a result is informational: shown in the report and in `run.json`, never counted. There is no built-in threshold; you choose one.
 - **A threshold makes it count.** With `threshold`, a result that crosses it is `poor`: the scenario fails, like any other poor metric, and gates at `--fail-on any`.
-- **Unavailable is never a verdict.** A missing key, a network error, a rate limit that outlasts the retries, a malformed answer, audio that is too short: the result is skipped with "detector unavailable: ...". With a threshold, the scenario then has no verdict (`impulse run` exits 3 if nothing else failed), never a pass or a fail.
-- **Voice mode only in runs.** In text mode there is no audio: detectors are skipped with a run warning.
+- **Unavailable is never a verdict.** A missing key, a network error, a rate limit that outlasts the retries, a malformed answer, audio that is too short: the result is skipped with "detector unavailable: ...". With a threshold, the scenario then has no verdict, never a pass or a fail: `impulse run` exits 3 if nothing else failed, at every `--fail-on` level, so a gating detector that silently stopped working is always noticed.
+- **Voice mode only in runs.** In text mode there is no audio: report-only detectors are skipped with a run warning, and a detector with a threshold is a config error (it could never give a verdict).
 - `enabled: false` keeps an entry without running it; `name` labels it in the report.
 
 ### The detectors

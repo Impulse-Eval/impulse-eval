@@ -60,7 +60,10 @@ DEEPFAKE_MAX_S = 300.0
 NOESIS_MIN_S = 1.0
 NOESIS_SEND_S = 90.0                     # only the first minute is analysed; a little more is sent
 NOESIS_RATE = 16000
-SYNTHETIC_NOTE = " (synthetic audio: Impulse's or the agent's text-to-speech; a 'fake' verdict is expected)"
+# 409: a request with the same Idempotency-Key is still running (a retry after a dropped stream):
+# wait and send the same request again to get its result.
+DETECTIF_RETRY_STATUSES = (*RETRY_STATUSES, 409)
+SYNTHETIC_NOTE =" (synthetic audio: Impulse's or the agent's text-to-speech; a 'fake' verdict is expected)"
 
 # Noesis label -> triage label (datasets.call_answer). Labels not listed (call_screener, ai_agent, the
 # spec's generic "machine", unknown) stay "unknown": they are not clearly "voicemail, IVR or nobody".
@@ -111,8 +114,11 @@ class DeepfakeDetector:
         when it is too short (nothing is sent then)."""
         from impulse_evals.detectors.audio import load_stereo
 
-        data = audio.read_bytes()
         remote = getattr(self.config, "remote_channel", None)
+        limit = DEEPFAKE_MAX_S
+        if audio.kind == "dataset" and remote is None and audio.caller_segments_ms:
+            limit = max(DEEPFAKE_MAX_S, max(end for _start, end in audio.caller_segments_ms) / 1000 + 1)
+        data = audio.read_bytes(max_seconds=limit)   # a long recording is never decoded whole
         stereo = load_stereo(data) if audio.kind == "dataset" and remote is not None else None
         if stereo is not None:   # a real call's stereo recording: only the other party's channel
             samples, rate = stereo[0][:, remote].astype("float32"), stereo[1]
@@ -147,7 +153,7 @@ class DeepfakeDetector:
                     files={"file": ("audio.wav", wav, "audio/wav")},
                     data={"store_audio": "true" if self.config.store_audio else "false"},
                     max_retries=self.config.max_retries, idempotency_key=str(uuid.uuid4()), sleep=self.sleep,
-                    on_retry=self.progress,
+                    on_retry=self.progress, retry_statuses=DETECTIF_RETRY_STATUSES,
                 )
         if response.status_code >= 400:
             raise DetectorUnavailable(error_code(response))
@@ -249,7 +255,7 @@ class CallAnswerDetector:
         ``remote_channel`` is configured and the recording is stereo), at most 90 s."""
         from impulse_evals.detectors.audio import load_stereo
 
-        data = audio.read_bytes()
+        data = audio.read_bytes(max_seconds=NOESIS_SEND_S)
         remote = getattr(self.config, "remote_channel", None)
         stereo = load_stereo(data) if remote is not None else None
         if stereo is not None:
@@ -279,7 +285,7 @@ class CallAnswerDetector:
             response = None
             try:
                 async with client.stream("POST", url, headers=headers, files={"file": ("call.wav", wav, "audio/wav")}, data=data) as response:
-                    if response.status_code in RETRY_STATUSES:
+                    if response.status_code in DETECTIF_RETRY_STATUSES:
                         await response.aread()
                         last = error_code(response)
                     elif response.status_code >= 400:
@@ -332,10 +338,15 @@ class CallAnswerDetector:
     async def detect(self, audio: AudioInput) -> Detection:
         result = await self.analyse(audio)
         label, confidence, detail = map_call_answer(result)
-        final = result.get("final") if isinstance(result.get("final"), Mapping) else {}
-        raw = final.get("label") if isinstance(final.get("label"), str) else "no speech heard"
-        category = final.get("category") if isinstance(final.get("category"), str) else "unknown"
+        final = result.get("final")
         note = SYNTHETIC_NOTE.replace("; a 'fake' verdict is expected", "") if audio.synthetic else ""
+        if final is None:
+            return Detection(value=None, label="no speech heard", summary=f"Detectif: no speech heard{note}",
+                             details={"triage_label": label, "detail": detail})
+        if not isinstance(final, Mapping) or not isinstance(final.get("label"), str) or _finite01(final.get("confidence")) is None:
+            raise DetectorUnavailable("the answer has no valid final label and confidence")
+        raw = final["label"]
+        category = final.get("category") if isinstance(final.get("category"), str) else "unknown"
         return Detection(
             value=confidence, label=raw, confidence=confidence, flagged=category == "machine",
             summary=f"Detectif: {raw} ({category}, confidence {confidence:.2f}); timeline {_timeline_text(result)}{note}",

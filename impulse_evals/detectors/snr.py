@@ -23,6 +23,7 @@ __all__ = ["MAX_SNR_DB", "SNRDetector", "estimate_snr_db"]
 MAX_SNR_DB = 60.0
 MIN_SECONDS = 1.0
 MIN_SPREAD_DB = 3.0
+MAX_SECONDS = 600.0   # the estimate uses at most the first 10 minutes of a recording
 
 
 def estimate_snr_db(samples, rate: int) -> float:
@@ -52,7 +53,7 @@ class SNRDetector:
     value_unit = "dB"
 
     async def detect(self, audio: AudioInput) -> Detection:
-        samples, rate = load_mono(audio.read_bytes())
+        samples, rate = load_mono(audio.read_bytes(max_seconds=MAX_SECONDS))
         snr = estimate_snr_db(samples, rate)
         capped = " (no measurable noise)" if snr >= MAX_SNR_DB else ""
         return Detection(value=round(snr, 1), summary=f"estimated SNR {snr:.1f} dB of the {audio.kind} audio{capped}")

@@ -42,7 +42,7 @@ from impulse_evals.datasets.source import DatasetSource, check_dataset_sources
 from impulse_evals.scenario_packs import ScenarioPackRef, expand_scenario_packs
 
 # Audio detectors (Track D): the detectors: block, off and report-only by default (docs/detectors.md).
-from impulse_evals.detectors.config import DetectorConfig
+from impulse_evals.detectors.config import DetectorConfig, detector_config_problems
 
 # ------------------------------------------------------------------------------------------------
 # Errors
@@ -552,6 +552,8 @@ def load_config(path: str | os.PathLike[str]) -> ProjectConfig:
     _check_voice_config(cfg)
     domain_warnings = _check_scenarios(cfg)
     check_dataset_sources(cfg.datasets, cfg.config_dir)   # production datasets: shape only
+    for field_path, message in detector_config_problems(cfg.detectors, cfg.voice_config is not None):   # Track D
+        raise ConfigError(field_path, message)
 
     warnings = list(domain_warnings)
     if not cfg.metrics.enabled:

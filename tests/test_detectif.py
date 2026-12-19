@@ -290,6 +290,45 @@ def test_noesis_429_then_result_and_timeouts(monkeypatch):
         _noesis(_noesis_config(max_retries=1), Recorder(slow), _speech(5), monkeypatch)
 
 
+def test_noesis_409_in_progress_is_retried_with_the_same_key(monkeypatch):
+    busy = httpx.Response(409, json={"error": {"code": "operation_in_progress"}})
+    recorder = Recorder(busy, _streamed(RESULT))
+    assert _noesis(_noesis_config(), recorder, _speech(5), monkeypatch).label == "voicemail"
+    assert len({request["headers"]["idempotency-key"] for request in recorder.requests}) == 1
+
+
+@pytest.mark.parametrize(
+    "final",
+    [{"label": "voicemail", "category": "machine"}, {"label": "voicemail", "confidence": "high"}, "garbage", {"category": "machine", "confidence": 0.9}],
+)
+def test_noesis_malformed_final_answer_is_unavailable(monkeypatch, final):
+    from impulse_evals.detectors.base import DetectorUnavailable
+
+    with pytest.raises(DetectorUnavailable, match="no valid final"):
+        _noesis(_noesis_config(), Recorder(_streamed({**RESULT, "final": final})), _speech(5), monkeypatch)
+
+
+def test_noesis_no_speech_heard_is_a_result_without_value(monkeypatch):
+    detection = _noesis(_noesis_config(), Recorder(_streamed({**RESULT, "final": None, "first": None, "timeline": []})), _speech(5), monkeypatch)
+    assert detection.label == "no speech heard" and detection.value is None
+    assert detection.details["triage_label"] == "unknown"
+
+
+def test_long_recordings_are_read_only_as_far_as_needed(tmp_path):
+    from conftest import read_wav
+
+    from impulse_evals.detectors.base import AudioInput
+
+    path = tmp_path / "long.wav"
+    path.write_bytes(_speech(30, rate=8000))
+    prefix = AudioInput(kind="dataset", path=path).read_bytes(max_seconds=5)
+    channels, width, rate, frames = read_wav(prefix)
+    assert abs(len(frames) / (width * rate) - 5.0) < 0.01
+    not_wav = tmp_path / "x.mp3"
+    not_wav.write_bytes(b"ID3 not really")
+    assert AudioInput(kind="dataset", path=not_wav).read_bytes(max_seconds=5) == b"ID3 not really"
+
+
 def test_noesis_total_timeout(monkeypatch):
     from impulse_evals.detectors.base import AudioInput, DetectorUnavailable
     from impulse_evals.detectors.detectif import CallAnswerDetector

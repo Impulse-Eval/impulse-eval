@@ -52,7 +52,7 @@ What success looks like: the run moves from `queued` to `running` to a final sta
 
 Set `IMPULSE_SERVER_TOKEN` to a long random value (16 characters at least; 32 or more is better). Every endpoint except `GET /health` and the API docs (`/docs`, `/openapi.json`) then needs `Authorization: Bearer <token>`. The token is never accepted in a URL and never appears in responses or logs.
 
-- On `127.0.0.1` without a token, the server starts with a note: any program on this machine can call it.
+- On `127.0.0.1` without a token, the server starts with a note: any program on this machine can call it. Web pages cannot: a loopback server answers only requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` (against DNS rebinding), and without a token it refuses any request that a browser marks as coming from another site (`Origin`).
 - On any other address without a token, the server **refuses to start**, unless you pass `--allow-no-token`, which prints a loud warning.
 - The API is plain HTTP. Put it behind HTTPS (a reverse proxy) before you expose it beyond a trusted network.
 
@@ -66,7 +66,7 @@ Set `IMPULSE_SERVER_TOKEN` to a long random value (16 characters at least; 32 or
 | `GET /runs/{id}` | one run record |
 | `GET /runs/{id}/report?format=json` | the run's `run.json` |
 | `GET /runs/{id}/report?format=html` | the run's `report.html` (served with a restrictive content security policy) |
-| `POST /datasets` | upload production calls (multipart: `file`, `name`, optional `format`) |
+| `POST /datasets` | upload production calls (multipart: `file`, `name`, optional `format` and `overwrite`) |
 
 `POST /runs` body:
 
@@ -95,7 +95,7 @@ Configs cannot be sent in the request: a config names the agent code Impulse imp
 | `validated` | 0 | a dry run: the config is valid; nothing was judged |
 | `error` | other | the run crashed, timed out, or left no run folder |
 
-An uncertain run is never `passed`: `passed` needs exit code 0 from a real run and its `run.json`. A run record also has `exit_code`, `run_id`, `summary` (scenario counts from `run.json`), `message`, and `log_tail` (the last lines `impulse run` printed, with every known key and the server token redacted). Records are kept in `.impulse/server/jobs/`; a run that was queued or running when the server stopped becomes `error` on the next start.
+An uncertain run is never `passed`: `passed` needs exit code 0 from a real run and its `run.json`, which must name the run ID of the last summary line `impulse run` printed and must have started after the job did. A crash of `impulse run` ("unexpected error", exit 2) is `error`, not `config_error`. A run record also has `exit_code`, `run_id`, `summary` (scenario counts from `run.json`), `message`, and `log_tail` (the last lines `impulse run` printed, with every known key and the server token redacted). Records are kept in `.impulse/server/jobs/`; a run that was queued or running when the server stopped becomes `error` on the next start.
 
 ### Uploading production calls
 
@@ -110,6 +110,8 @@ curl -s -X POST http://127.0.0.1:8787/runs \
   -d '{"config": "config.yaml", "dataset": "prod", "dataset_mode": "replay"}'
 ```
 
+A dataset name that exists already (from an upload or from `impulse dataset import`) is refused with `409` unless you send `overwrite=true`, which replaces it and drops its triage suggestions and clusters. One upload is imported at a time; another one meanwhile gets `503` with `Retry-After`.
+
 An upload goes through exactly the same import as `impulse dataset import` (formats, validation, local PII redaction, `.impulse/datasets/<name>/`; see [Production datasets](production-datasets.md)). Through the API it is **always redacted**; there is no `--no-redact`. The raw upload is written to a temporary file under `.impulse/server/uploads/`, imported, and deleted at once; the file name you send is never used as a path. A redacted copy is kept in `.impulse/server/datasets/<name>.jsonl` so runs can use the dataset. For a run with `dataset`, the server writes a temporary copy of your config next to it (`.impulse-serve-<id>.yaml`, with one more `datasets:` entry) and deletes it when the run ends.
 
 ### Limits and safety
@@ -119,6 +121,7 @@ An upload goes through exactly the same import as `impulse dataset import` (form
 - Run and report IDs are checked against fixed patterns before any file is opened.
 - Validation errors never echo what you sent.
 - The server passes its environment to runs, except `IMPULSE_SERVER_TOKEN`.
+- Ctrl+C stops the server and the runs in progress (only the `impulse run` process itself: processes your agent started may keep running); they show as `error` on the next start.
 
 ### Checking the setup
 
