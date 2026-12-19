@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Phase 8: ``impulse run`` / ``impulse report`` exit codes and outputs (SPEC.md sections 15-17).
 
-Exit codes: 0 success; 1 when the ``--fail-on`` condition is met; 2 usage or config error.
-``--fail-on`` (each level includes everything above it; a scenario ``error`` exits 1 at every level):
+Exit codes: 0 success; 1 when the ``--fail-on`` condition is met by a judged problem; 2 usage or
+config error; 3 (since build step 19, was 1) when the only blocking problems have no verdict.
+``--fail-on`` (each level includes everything above it; a scenario ``error`` exits 3 at every level,
+and 1 wins when a judged problem is found too):
 * ``critical``: any failed critical assertion, or any scenario error (including a critical check the
   judge could not evaluate);
 * ``high`` (the default since fixes round 4): also any failed high assertion, a high assertion with no
@@ -43,8 +45,8 @@ MATRIX = {
     "medium_failure": {"critical": 0, "high": 0, "any": 1},
     "poor_metric": {"critical": 0, "high": 0, "any": 1},
     "poor_univ025": {"critical": 0, "high": 1, "any": 1},
-    "scenario_error": {"critical": 1, "high": 1, "any": 1},
-    "critical_no_verdict": {"critical": 1, "high": 1, "any": 1},
+    "scenario_error": {"critical": 3, "high": 3, "any": 3},   # exit 3 since step 19 (was 1)
+    "critical_no_verdict": {"critical": 3, "high": 3, "any": 3},   # exit 3 since step 19 (was 1)
 }
 
 
@@ -86,7 +88,7 @@ def test_fail_on_matrix(impulse_project, llm_router, cli, case, level):
 
 # Fixes round 4 (O3): the default level is high (superseded assertion: it was critical, so high_failure gave 0).
 @pytest.mark.parametrize(
-    "case, expected", [("critical_failure", 1), ("high_failure", 1), ("medium_failure", 0), ("poor_metric", 0), ("scenario_error", 1)]
+    "case, expected", [("critical_failure", 1), ("high_failure", 1), ("medium_failure", 0), ("poor_metric", 0), ("scenario_error", 3)]
 )
 def test_default_fail_on_is_high(impulse_project, llm_router, cli, case, expected):
     config = _setup_case(impulse_project, llm_router, case)
@@ -95,7 +97,7 @@ def test_default_fail_on_is_high(impulse_project, llm_router, cli, case, expecte
 
 def test_scenario_error_is_stored_in_run_json(impulse_project, llm_router, cli):
     config = _setup_case(impulse_project, llm_router, "scenario_error")
-    assert cli.invoke("run", config, "--fail-on", "any").exit_code == 1
+    assert cli.invoke("run", config, "--fail-on", "any").exit_code == 3
     run = impulse_project.read_run()
     scenario_result = run.scenario_results[0]
     assert "agent crashed while answering" in scenario_result.error
@@ -105,7 +107,7 @@ def test_scenario_error_is_stored_in_run_json(impulse_project, llm_router, cli):
 
 def test_critical_no_verdict_is_stored_in_run_json(impulse_project, llm_router, cli):
     config = _setup_case(impulse_project, llm_router, "critical_no_verdict")
-    assert cli.invoke("run", config, "--fail-on", "critical").exit_code == 1
+    assert cli.invoke("run", config, "--fail-on", "critical").exit_code == 3
     run = impulse_project.read_run()
     scenario_result = run.scenario_results[0]
     assert scenario_result.error == f"critical check {CONSENT} could not be evaluated: judge returned no verdict"
@@ -530,7 +532,7 @@ def test_run_redacts_masked_and_encoded_key_forms_from_a_scenario_error(impulse_
     )
     config = project.write_config([project.scenario("leaky_agent", metrics=["UNIV-013"], max_turns=1)])
     result = cli.invoke("run", config, "--fail-on", "any")
-    assert result.exit_code == 1, cli.text(result)
+    assert result.exit_code == 3, cli.text(result)
     assert _f30_leaks(result.output) == [], result.output
     run = project.read_run()
     error = run.scenario_results[0].error
@@ -555,7 +557,7 @@ def test_run_still_redacts_the_plain_key(impulse_project, llm_router, cli, monke
     )
     config = project.write_config([project.scenario("plain_leak", metrics=["UNIV-013"], max_turns=1)])
     result = cli.invoke("run", config, "--fail-on", "any")
-    assert result.exit_code == 1, cli.text(result)
+    assert result.exit_code == 3, cli.text(result)
     assert F30_KEY not in result.output and F30_SPECIAL_KEY not in result.output
     error = project.read_run().scenario_results[0].error
     assert "Incorrect API key provided: [REDACTED] and [REDACTED]" in error, error
@@ -679,7 +681,7 @@ def test_turn_time_provider_key_echo_is_redacted(impulse_project, llm_router, cl
     monkeypatch.setenv("GROQ_API_KEY", GROQ_KEY)
     config = _provider_project(impulse_project, GROQ_MODEL, TURN_TIME_KEY_ECHO)
     result = cli.invoke("run", config, "--fail-on", "any")
-    assert result.exit_code == 1, cli.text(result)
+    assert result.exit_code == 3, cli.text(result)
     assert GROQ_KEY not in result.output
     run_text = (impulse_project.only_run_dir() / "run.json").read_text(encoding="utf-8")
     assert GROQ_KEY not in run_text and "Invalid API Key: [REDACTED]" in run_text
@@ -765,7 +767,7 @@ def test_failed_judge_call_in_a_run_prints_no_litellm_banner(impulse_project, ll
     impulse_project.write_agent()
     config = impulse_project.write_config([impulse_project.scenario("judge_down", metrics=["UNIV-013"], max_turns=1)])
     result = cli.invoke("run", config, "--fail-on", "any")
-    assert result.exit_code == 1, cli.text(result)
+    assert result.exit_code == 3, cli.text(result)
     assert llm_router.calls("judge"), "the judge was called"
     assert "model server is not reachable" in cli.text(result)   # the failure itself is still reported
     assert LITELLM_BANNER not in result.output, result.output

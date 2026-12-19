@@ -623,8 +623,9 @@ def expand_for_run(cfg: Any, *, sample: Optional[int], dry_run: bool) -> Any:
     return expansion
 
 
-def print_dry_run_estimate(expansion: Any, *, voice_mode: bool) -> None:
-    """``impulse run --dry-run``: how many dataset scenarios a real run would run and its LLM calls."""
+def print_dry_run_estimate(expansion: Any, *, voice_mode: bool, repeat: int = 1) -> None:
+    """``impulse run --dry-run``: how many dataset scenarios a real run would run and its LLM calls
+    (times ``--repeat``: every scenario runs that many times)."""
     from impulse_evals.datasets.scenarios import estimate_llm_calls
 
     if expansion is None:
@@ -633,8 +634,10 @@ def print_dry_run_estimate(expansion: Any, *, voice_mode: bool) -> None:
         f"{name}: {counts['resimulate']} re-simulate, {counts['replay']} replay"
         for name, counts in expansion.per_dataset.items()
     ]
-    estimate = estimate_llm_calls(expansion.scenarios, voice_mode=voice_mode)
-    _echo(f"Dataset scenarios: {len(expansion.scenarios)} ({'; '.join(parts)}).")
+    estimate = {key: value * repeat for key, value in
+                estimate_llm_calls(expansion.scenarios, voice_mode=voice_mode).items()}
+    repeats = f", each run {repeat} times (--repeat)" if repeat > 1 else ""
+    _echo(f"Dataset scenarios: {len(expansion.scenarios)} ({'; '.join(parts)}){repeats}.")
     _echo(
         f"A real run makes up to about {estimate['total']} LLM calls for them "
         f"(simulator {estimate['simulator']}, judge {estimate['judge']}, replay fit checks {estimate['fit_checks']}), "

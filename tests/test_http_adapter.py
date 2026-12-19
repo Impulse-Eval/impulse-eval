@@ -1096,7 +1096,7 @@ MATRIX = {
     "all_pass": {"critical": 0, "high": 0, "any": 0},
     "critical_failure": {"critical": 1, "high": 1, "any": 1},
     "high_failure": {"critical": 0, "high": 1, "any": 1},
-    "scenario_error": {"critical": 1, "high": 1, "any": 1},
+    "scenario_error": {"critical": 3, "high": 3, "any": 3},   # exit 3 since step 19 (was 1)
 }
 
 

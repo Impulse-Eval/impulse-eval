@@ -254,6 +254,18 @@ def test_dry_run_counts_dataset_scenarios_and_estimates_llm_calls(dataset, impul
     assert "Production-derived tests" in report and "production (replay)" in report
 
 
+def test_dry_run_estimate_counts_repeats(dataset, impulse_project, cli):
+    """Merge 1 (Track A x Track C): --repeat N multiplies the dataset LLM-call estimate."""
+    import re
+
+    config = _dataset_config(impulse_project)
+    once = cli.text(cli.invoke("run", config, "--dry-run"))
+    thrice = cli.text(cli.invoke("run", config, "--dry-run", "--repeat", "3"))
+    estimate = re.compile(r"up to about (\d+) LLM calls")
+    assert int(estimate.search(thrice).group(1)) == 3 * int(estimate.search(once).group(1))
+    assert "each run 3 times (--repeat)" in thrice
+
+
 def test_sample_limits_dataset_calls(dataset, impulse_project, cli):
     config = _dataset_config(impulse_project, mode="replay")
     result = cli.invoke("run", config, "--dry-run", "--sample", "1")

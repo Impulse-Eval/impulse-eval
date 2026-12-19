@@ -55,6 +55,11 @@ dev = ["pytest-asyncio", "ruff", "mypy"]
 [project.scripts]
 impulse = "impulse_evals.cli:app"
 
+# The pytest plugin (the `impulse` fixture, --impulse-scenarios). pytest is a base dependency, so it
+# loads in every pytest session: importing it loads only pytest and the standard library.
+[project.entry-points.pytest11]
+impulse = "impulse_evals.pytest_plugin"
+
 [tool.hatch.build.targets.wheel]
 packages = ["impulse_evals"]
 
