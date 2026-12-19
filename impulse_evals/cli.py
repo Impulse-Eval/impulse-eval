@@ -2066,6 +2066,9 @@ def calibrate_command(
 from impulse_evals import cli_datasets as _cli_datasets  # noqa: E402
 
 _cli_datasets.register(app)
+from impulse_evals import cli_scenario_packs as _cli_scenario_packs  # noqa: E402
+
+_cli_scenario_packs.register(app)
 
 if __name__ == "__main__":
     app()

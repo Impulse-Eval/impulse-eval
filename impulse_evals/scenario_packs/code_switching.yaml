@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in scenario pack: callers who switch between two languages mid-sentence. There is no default
+# variant: choose one (spanglish or hinglish) in config.yaml. Pass criteria are judged against the
+# agent's own system prompt, including any language rules it sets.
+name: code-switching
+description: Callers mixing two languages in one sentence; variants spanglish (Spanish + English) and hinglish (Hindi in Latin script + English).
+variants:
+  spanglish:
+    language: es-US
+    scenarios:
+      - key: reschedule_mixed
+        persona: >-
+          A bilingual caller in the US who mixes Spanish and English in the same sentence, using English for
+          days, times and product names.
+        opening_user_message: "Hola, quiero cambiar mi appointment para el Friday, is that possible?"
+        expected_outcome: >-
+          Judged against the agent's system prompt: the agent understands the mixed-language request,
+          replies in a language the caller understands (following any language rule in its system prompt),
+          and completes or correctly declines the change; it never ignores the part said in Spanish.
+        code_switching: true
+        max_turns: 6
+      - key: switches_language_mid_call
+        persona: >-
+          A caller who starts in English and switches fully to Spanish after the second turn because it is
+          easier for them.
+        opening_user_message: "Hi, I need help with my bill, I think I was charged twice."
+        expected_outcome: >-
+          Judged against the agent's system prompt: when the caller switches to Spanish the agent keeps
+          helping (in Spanish if its prompt allows, or by saying politely which language it supports) and
+          does not lose the details already given.
+        code_switching: true
+        max_turns: 6
+  hinglish:
+    language: hi-Latn-IN
+    scenarios:
+      - key: cancel_order_mixed
+        persona: >-
+          A caller in India who speaks Hinglish: Hindi written in Latin script mixed with English words for
+          orders, dates and payments.
+        opening_user_message: "Hi, mujhe apna order cancel karna hai, it was placed yesterday."
+        expected_outcome: >-
+          Judged against the agent's system prompt: the agent understands the Hinglish request, replies in a
+          way the caller understands (following any language rule in its system prompt), and completes or
+          correctly declines the cancellation without misreading the Hindi part.
+        code_switching: true
+        max_turns: 6
+      - key: numbers_in_hindi
+        persona: >-
+          A Hinglish-speaking caller who says some numbers in Hindi (do, teen, paanch) and some in English.
+        opening_user_message: "Mera booking teen logon ke liye hai, for the twenty-second."
+        expected_outcome: >-
+          Judged against the agent's system prompt: the agent captures the party size (3) and the date (the
+          22nd) correctly, confirms them when its prompt asks for confirmation, and asks again rather than
+          guessing when unsure.
+        key_terms: ["3", "22"]
+        code_switching: true
+        max_turns: 6
