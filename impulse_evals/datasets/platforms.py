@@ -35,6 +35,7 @@ Pipecat (``--format pipecat``):
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
@@ -117,7 +118,10 @@ def _arguments(raw: Any) -> Any:
 def _ms(value: Any, origin: Optional[float]) -> Optional[int]:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or origin is None:
         return None
-    return max(0, round((float(value) - origin) * 1000))
+    milliseconds = (float(value) - origin) * 1000
+    if not math.isfinite(milliseconds):   # json accepts NaN / Infinity
+        return None
+    return max(0, round(milliseconds))
 
 
 def _iso_seconds(value: Any) -> Optional[float]:

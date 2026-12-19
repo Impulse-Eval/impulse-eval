@@ -63,9 +63,9 @@ def check_dataset_sources(sources: list[DatasetSource], config_dir: Path) -> Non
             raise ConfigError(
                 f"{prefix}.name", f"invalid dataset name; it must match {NAME_RE.pattern}"
             ) from None
-        if source.name in seen:
+        if source.name.lower() in seen:   # case-insensitive: one folder on Windows and macOS
             raise ConfigError(f"{prefix}.name", f"duplicate dataset name {source.name}")
-        seen.add(source.name)
+        seen.add(source.name.lower())
         if not source.path.strip():
             raise ConfigError(f"{prefix}.path", "required")
         if source.language is not None and not re.fullmatch(LANGUAGE_PATTERN, source.language):

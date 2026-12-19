@@ -59,6 +59,7 @@ from pydantic import ValidationError
 from impulse_evals.assertions.base import KNOWN_ASSERTION_IDS
 from impulse_evals.datasets.extract import complete_scenario, parse_single_scenario, validation_errors
 from impulse_evals.generator import (
+    PRODUCTION_FIELDS,
     header_comment,
     redact_values,
     scenario_mapping,
@@ -89,7 +90,7 @@ NO_SYSTEM_PROMPT = "Not provided."
 REGRESSION_DIR = Path("scenarios") / "regression"
 AUTOMATIC_METRICS = ("UNIV-025",)   # runs automatically when a scenario defines tool expectations
 # Model-supplied fields that are dropped, as by impulse generate: seed stays None, inject_events [].
-DROPPED_FIELDS = ("seed", "inject_events")
+DROPPED_FIELDS = ("seed", "inject_events") + PRODUCTION_FIELDS   # production fields: never from the model
 UNIV_025_NOTE = (
     "UNIV-025 failed in the stored run; add expected_tool_calls to the regression scenario so it is checked again."
 )

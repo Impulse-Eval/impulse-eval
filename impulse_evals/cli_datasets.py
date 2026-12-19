@@ -21,16 +21,23 @@ from typing import Annotated, Any, Optional
 
 import typer
 
-from impulse_evals import cli as _cli
-
 __all__ = ["dataset_app", "expand_for_run", "print_dry_run_estimate", "register"]
 
+# Defined before ``impulse_evals.cli`` is imported: when this module is imported first, cli.py's last
+# lines call ``register`` on this partly loaded module (typer reads the commands later, at call time).
 dataset_app = typer.Typer(
     name="dataset",
     help="Import production calls and turn them into tests (import, list, show, to-scenarios, remove, triage, label, cluster).",
     no_args_is_help=True,
     add_completion=False,
 )
+
+
+def register(app: typer.Typer) -> None:
+    app.add_typer(dataset_app, name="dataset")
+
+
+from impulse_evals import cli as _cli  # noqa: E402
 
 MAX_PROBLEMS_SHOWN = 20
 COST_QUESTION = "Continue?"
@@ -42,10 +49,6 @@ def _command(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         return func
 
     return register
-
-
-def register(app: typer.Typer) -> None:
-    app.add_typer(dataset_app, name="dataset")
 
 
 def _echo(message: str = "") -> None:
@@ -279,7 +282,10 @@ def to_scenarios_command(
     name: Annotated[str, typer.Argument(help="Dataset name.", show_default=False)],
     mode: Annotated[str, typer.Option("--mode", help="resimulate, replay, or both.")] = "resimulate",
     only: Annotated[str, typer.Option("--only", help="failed (default) or all calls.")] = "failed",
-    out: Annotated[Path, typer.Option("--out", help="Output folder.")] = Path("scenarios") / "production",
+    out: Annotated[
+        Optional[Path],
+        typer.Option("--out", help="Output folder (default: scenarios/production/ next to --config, else in the current folder)."),
+    ] = None,
     per_cluster: Annotated[
         Optional[int], typer.Option("--per-cluster", min=1, help="N representative calls per failure cluster (impulse dataset cluster) instead of one per call.")
     ] = None,
@@ -301,6 +307,7 @@ def to_scenarios_command(
     from impulse_evals.datasets.scenarios import (
         BuildContext,
         MissingLanguage,
+        base_names,
         build_replay_scenario,
         build_resimulate_scenario,
         extract_resimulate_scenario,
@@ -315,6 +322,8 @@ def to_scenarios_command(
         _cli._fail(f"--only {only} is not supported; use failed or all")
     if language is not None and not _cli._valid_language(language.strip()):
         _cli._fail(f"--language {language} is not a valid language code (for example en-US)")
+    if out is None:   # where impulse run looks for reviewed files: next to the config file
+        out = (config.resolve().parent if config is not None else Path(".")) / "scenarios" / "production"
     dataset = _load_or_exit(name)
     clusters = _clusters(dataset)
     if per_cluster is not None and not clusters:
@@ -323,7 +332,10 @@ def to_scenarios_command(
     if not records:
         _cli._fail(f"dataset {name} has no {'failed ' if only == 'failed' else ''}calls to convert (label calls with impulse dataset label, or use --only all)")
     by_call = {call_id: cluster for cluster, ids in clusters.items() for call_id in ids}
-    context = BuildContext(dataset=name, language=language.strip() if language else None, clusters=by_call)
+    context = BuildContext(
+        dataset=name, language=language.strip() if language else None, clusters=by_call,
+        names=base_names(name, (record.call_id for record in dataset.calls)),
+    )
 
     written: list[str] = []
     header_base = f"Written by impulse dataset to-scenarios from dataset {name}"
@@ -638,6 +650,8 @@ def existing_dataset_tests(names: Sequence[str]) -> list[str]:
     lines: list[str] = []
     for name in names:
         dataset = _load_or_exit(name)
+        if not dataset.manifest.redacted:
+            _echo(f"Warning: dataset {name} was imported with --no-redact; its raw caller lines go to the primary model.")
         for record in selected_calls(dataset, "failed_only"):
             first = " ".join(record.caller_turns()[0].split())[:160]
             note = f" (went wrong: {' '.join(record.failure_note.split())[:160]})" if record.failure_note else ""

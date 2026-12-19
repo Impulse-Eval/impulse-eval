@@ -12,10 +12,9 @@ from typing import Annotated, Optional
 
 import typer
 
-from impulse_evals import cli as _cli
-
 __all__ = ["register", "scenario_pack_app"]
 
+# Defined before ``impulse_evals.cli`` is imported (see cli_datasets.py for why).
 scenario_pack_app = typer.Typer(
     name="scenario-pack",
     help="Built-in scenario packs: spoken numbers, code-switching, noisy callers (list, show).",
@@ -26,6 +25,9 @@ scenario_pack_app = typer.Typer(
 
 def register(app: typer.Typer) -> None:
     app.add_typer(scenario_pack_app, name="scenario-pack")
+
+
+from impulse_evals import cli as _cli  # noqa: E402
 
 
 def _list() -> None:

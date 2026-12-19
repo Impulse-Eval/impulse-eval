@@ -616,7 +616,10 @@ def _noise_level_section(run: RunResult) -> str:
         return ""
     rows = []
     for level in levels:
-        results = [result for result in run.scenario_results if _noise_level(result) == level]
+        # A diverged replay (production datasets) is neither passed nor failed: left out.
+        results = [
+            result for result in run.scenario_results if _noise_level(result) == level and result.diverged is None
+        ]
         passed = sum(1 for result in results if result.passed)
         scores = [
             metric.score

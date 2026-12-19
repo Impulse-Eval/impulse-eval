@@ -87,10 +87,10 @@ Failure note from the team: {failure_note}
 Call transcript (turns numbered):
 {transcript}
 
-Agent system prompt (the rubric):
-{system_prompt}
-
+The agent's system prompt (the rubric) is in the system message.
 Output YAML only. No explanation. No preamble."""
+# The rubric travels in the system message, which the PII guard leaves as it is.
+EXTRACTION_RUBRIC = "\n\nAgent system prompt (the rubric):\n{system_prompt}"
 RETRY_NOTE = (
     "Your previous answer could not be used: {error}\n"
     "Fix this and answer again with exactly one scenario as a YAML mapping. Output YAML only. No explanation."
@@ -107,8 +107,34 @@ def _slug(text: str) -> str:
     return slug or "call"
 
 
-def scenario_name(dataset: str, call_id: str, mode: str = "resimulate") -> str:
-    base = f"prod_{_slug(dataset)}_{_slug(call_id)}"[:NAME_MAX]
+def _short_hash(text: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+
+
+def base_names(dataset: str, call_ids: Iterable[str]) -> dict[str, str]:
+    """``prod_<dataset>_<call_id>`` per call ID, unique within the dataset: a name cut to ``NAME_MAX``
+    characters, or one two call IDs share once slugged ("A-1" / "a_1"), gets ``_<hash of the call ID>``.
+    Compute it over every call of the dataset, so sampling never changes a name."""
+    ids = list(dict.fromkeys(call_ids))
+    names: dict[str, str] = {}
+    for call_id in ids:
+        base = f"prod_{_slug(dataset)}_{_slug(call_id)}"
+        if len(base) > NAME_MAX:
+            base = f"{base[: NAME_MAX - 9]}_{_short_hash(call_id)}"
+        names[call_id] = base
+    counts: dict[str, int] = {}
+    for base in names.values():
+        counts[base] = counts.get(base, 0) + 1
+    for call_id, base in list(names.items()):
+        if counts[base] > 1:
+            names[call_id] = f"{base[: NAME_MAX - 9]}_{_short_hash(call_id)}"
+    return names
+
+
+def scenario_name(dataset: str, call_id: str, mode: str = "resimulate", names: Optional[Mapping[str, str]] = None) -> str:
+    base = (names or {}).get(call_id) or base_names(dataset, [call_id])[call_id]
     return f"{base}_replay" if mode == "replay" else base
 
 
@@ -154,6 +180,10 @@ class BuildContext:
     domain: str = "general"
     assertions: list[str] = field(default_factory=list)
     clusters: dict[str, str] = field(default_factory=dict)   # call_id -> cluster name
+    names: dict[str, str] = field(default_factory=dict)      # call_id -> base name (base_names)
+
+    def name(self, call_id: str, mode: str = "resimulate") -> str:
+        return scenario_name(self.dataset, call_id, mode, self.names)
 
 
 class MissingLanguage(ValueError):
@@ -194,7 +224,7 @@ def build_resimulate_scenario(record: CallRecord, context: BuildContext) -> Scen
         f"said, in order: {quoted}{more}."
     )
     return Scenario(
-        name=scenario_name(context.dataset, record.call_id),
+        name=context.name(record.call_id),
         persona=persona,
         opening_user_message=caller[0],
         expected_outcome=_expected(record),
@@ -208,7 +238,7 @@ def build_replay_scenario(record: CallRecord, context: BuildContext) -> Scenario
     turns = [ReplayTurn(speaker=turn.speaker, text=turn.text) for turn in record.turns if turn.text.strip()]
     caller = record.caller_turns()
     return Scenario(
-        name=scenario_name(context.dataset, record.call_id, "replay"),
+        name=context.name(record.call_id, "replay"),
         persona=f"Replay of production call {record.call_id}: the recorded caller turns are sent word for word.",
         opening_user_message=caller[0],
         expected_outcome=_expected(record),
@@ -218,13 +248,17 @@ def build_replay_scenario(record: CallRecord, context: BuildContext) -> Scenario
     )
 
 
-def extraction_prompt(record: CallRecord, system_prompt: Optional[str]) -> str:
+def extraction_prompt(record: CallRecord) -> str:
     return EXTRACTION_PROMPT.format(
         outcome=record.outcome,
         failure_note=_line(record.failure_note) if record.failure_note else "none given",
         transcript=format_call(record),
-        system_prompt=system_prompt if system_prompt and system_prompt.strip() else NO_SYSTEM_PROMPT,
     )
+
+
+def extraction_system(system_prompt: Optional[str]) -> str:
+    rubric = system_prompt if system_prompt and system_prompt.strip() else NO_SYSTEM_PROMPT
+    return EXTRACTION_SYSTEM + EXTRACTION_RUBRIC.replace("{system_prompt}", rubric)
 
 
 async def extract_resimulate_scenario(
@@ -239,7 +273,7 @@ async def extract_resimulate_scenario(
     ``generator.GenerationError`` / ``generator.ModelCallError`` like ``impulse generate``."""
     from impulse_evals.datasets.extract import complete_scenario, parse_single_scenario
 
-    fixed = {"name": scenario_name(context.dataset, record.call_id), **_common(record, context)}
+    fixed = {"name": context.name(record.call_id), **_common(record, context)}
     turn_count = len(record.turns)
 
     def finish(scenario: Scenario) -> Scenario:
@@ -258,12 +292,12 @@ async def extract_resimulate_scenario(
         )
 
     return await complete_scenario(
-        extraction_prompt(record, system_prompt),
+        extraction_prompt(record),
         parse,
         model=llm.model,
         retry_note=RETRY_NOTE,
         llm=llm,
-        system=EXTRACTION_SYSTEM,
+        system=extraction_system(system_prompt),
     )
 
 
@@ -385,6 +419,7 @@ def _stored_or_import(source: DatasetSource, secret_redact: Optional[Callable[[s
         DatasetError,
         import_dataset,
         load_dataset,
+        source_id,
     )
 
     path = Path(source.path)
@@ -393,8 +428,8 @@ def _stored_or_import(source: DatasetSource, secret_redact: Optional[Callable[[s
     try:
         stored = load_dataset(source.name)
         if (
-            Path(stored.manifest.source_path) == path.resolve()
-            and stored.manifest.source_sha256 == source_digest(path)
+            stored.manifest.source_id == source_id(path)
+            and stored.manifest.source_sha256 == source_digest(path, source.format)
             and stored.manifest.redacted == source.redact
         ):
             if not source.redact:
@@ -447,13 +482,14 @@ def expand_datasets(
         context = BuildContext(
             dataset=source.name, language=source.language, domain=source.domain,
             assertions=list(source.assertions), clusters=clusters,
+            names=base_names(source.name, (record.call_id for record in dataset.calls)),
         )
         built: list[Scenario] = []
         counts = {"resimulate": 0, "replay": 0}
         if source.mode in ("resimulate", "both"):
             reviewed = Path(source.scenarios_file) if source.scenarios_file else config.config_dir / PRODUCTION_DIR / f"{source.name}.resimulate.yaml"
             if reviewed.is_file():
-                wanted = {scenario_name(source.name, record.call_id) for record in records}
+                wanted = {context.name(record.call_id) for record in records}
                 from_file = [scenario for scenario in load_scenarios_file(reviewed) if scenario.replay is None]
                 # A reviewed file wins; only the selected calls run (a file made for other calls still loads).
                 chosen = [scenario for scenario in from_file if scenario.name in wanted or scenario.call_id is None]

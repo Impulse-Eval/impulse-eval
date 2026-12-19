@@ -255,6 +255,9 @@ def domain_mismatch_warning(system_prompt: str, detected: str, domain: str) -> s
 
 _FENCE_RE = re.compile(r"```[^\n`]*\n(.*?)(?:```|\Z)", re.DOTALL)
 _GENERATOR_FIELDS = ("language", "domain", "assertions", "inject_events", "seed")
+# Production-dataset fields (Track A) are never taken from a model answer (a model must not turn a
+# generated scenario into a replay or label it as production).
+PRODUCTION_FIELDS = ("source", "dataset", "call_id", "failure_note", "failure_turn", "cluster", "replay")
 
 
 def load_answer_yaml(body: str) -> Any:
@@ -327,7 +330,7 @@ def _error_location(loc: Sequence[Any]) -> str:
 def _finalize(item: Mapping[str, Any], *, domain: str, language: str, voice_mode: bool) -> Scenario:
     """One LLM scenario mapping with the generator's own fields set, validated as a ``Scenario``."""
     defaults = get_domain_defaults(domain)
-    data = {key: value for key, value in item.items() if key not in _GENERATOR_FIELDS}
+    data = {key: value for key, value in item.items() if key not in _GENERATOR_FIELDS and key not in PRODUCTION_FIELDS}
     data["language"] = language
     data["domain"] = domain
     data["inject_events"] = []

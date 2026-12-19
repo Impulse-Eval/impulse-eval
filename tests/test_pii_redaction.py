@@ -115,5 +115,32 @@ def test_redact_value_walks_nested_structures():
     assert redactor.redact_value(value) == {"phone": "[PHONE_1]", "items": [{"email": "[EMAIL_1]"}, 3, None]}
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "my card is 4,111,111,111,111,111",     # speech-to-text numerals with thousands commas
+        "call 4,155,550,132",
+        "mon numéro est 06.12.34.56.78",         # a French phone number, not a date
+        "booking ref is 123456, 415 555 0132",   # the phone after a transaction ID
+    ],
+)
+def test_review_findings_are_redacted(text):
+    redacted = redact_pii(text)
+    for raw in ("4,111", "4,155", "34.56.78", "415 555"):
+        assert raw not in redacted, redacted
+
+
+def test_numbers_and_keys_in_structured_values():
+    redactor = PiiRedactor()
+    value = {"phone": 4155550132, "count": 3, "ok": True, "415 555 0132": "key holds a number"}
+    assert redactor.redact_value(value) == {"phone": "[PHONE_1]", "count": 3, "ok": True, "[PHONE_1]": "key holds a number"}
+
+
+def test_reserve_existing_never_reuses_a_placeholder():
+    redactor = PiiRedactor()
+    redactor.reserve_existing("already [PHONE_1] and [PHONE_3]")
+    assert redactor.redact("new 212 555 0199") == "new [PHONE_4]"
+
+
 def test_type_selection():
     assert PiiRedactor(types=["EMAIL"]).redact("a@b.co 415 555 0132") == "[EMAIL_1] 415 555 0132"

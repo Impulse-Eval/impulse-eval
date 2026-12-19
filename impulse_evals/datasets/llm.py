@@ -67,6 +67,9 @@ class DatasetLLM:
         guarded: list[dict[str, Any]] = []
         redactor = PiiRedactor()
         for message in messages:
+            if isinstance(message.get("content"), str):
+                redactor.reserve_existing(message["content"])
+        for message in messages:
             item = dict(message)
             if self.pii_guard and item.get("role") != "system" and isinstance(item.get("content"), str):
                 item["content"] = redactor.redact(item["content"])

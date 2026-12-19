@@ -92,11 +92,13 @@ _ADDRESS_WEAK_RE = re.compile(
 # percentages, ordinals.
 _PROTECTED_RES = (
     re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b"),
-    re.compile(r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b"),
+    # Not when more digit groups follow: 06.12.34.56.78 is a phone number, not a date.
+    re.compile(r"(?<![\d/.-])\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b(?![/.\-]?\d)"),
     re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?", re.IGNORECASE),
     re.compile(r"[$€£₹¥]\s?\d[\d,]*(?:\.\d+)?"),
     re.compile(r"\b\d[\d,]*(?:\.\d+)?\s?(?:%|percent|dollars|euros|pounds|rupees|usd|eur|gbp|inr)\b", re.IGNORECASE),
-    re.compile(r"\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b"),
+    # Amounts such as 1,250,000 (at most three groups); 4,155,550,132 (speech-to-text numerals) is not one.
+    re.compile(r"(?<![\d,])\d{1,3}(?:,\d{3}){1,2}(?:\.\d+)?\b(?![,\d])"),
     re.compile(r"\b\d+(?:st|nd|rd|th)\b", re.IGNORECASE),
 )
 
@@ -114,6 +116,7 @@ _TOKEN_RE = re.compile(r"\[pause\]|\(pause\)|<pause>|\d+|[A-Za-z]+|\s+|.", re.IG
 _SEPARATOR_CHARS = set(" \t\r\n,.-–—()/:;…_")
 
 _CONTEXT_CHARS = 48
+_RUN_BREAK_RE = re.compile(r"[,;…]|\.\.\.|\[pause\]|<pause>|\(pause\)", re.IGNORECASE)
 _OTP_WORDS = re.compile(
     r"\b(?:otp|one[- ]time|verification|security code|passcode|pass code|pin|auth(?:entication)? code|code is|the code)\b",
     re.IGNORECASE,
@@ -328,7 +331,17 @@ def find_pii(text: str) -> list[PiiMatch]:
     if not text:
         return []
     taken = _pattern_matches(text)
-    for start, end, digits in _digit_runs(text, taken):
+    pending = list(_digit_runs(text, taken))
+    while pending:
+        start, end, digits = pending.pop(0)
+        if _KEEP_WORDS.search(_context(text, start)):
+            # A transaction ID is kept, but only up to the first comma / pause: "booking ref is
+            # 123456, 415 555 0132" must not keep the phone number that follows.
+            cut = _RUN_BREAK_RE.search(text, start, end)
+            if cut is not None:
+                offset = cut.end()
+                pending[:0] = [(offset + s, offset + e, d) for s, e, d in _digit_runs(text[offset:end], [])]
+            continue
         kind = _classify_run(text, start, end, digits)
         if kind is not None:
             _add(taken, PiiMatch(start, end, kind, digits))
@@ -386,15 +399,31 @@ class PiiRedactor:
         return "".join(parts)
 
     def redact_value(self, value: Any) -> Any:
-        """``value`` with every string inside it (mapping keys kept, values and list items at any
-        depth) redacted."""
+        """``value`` with every string inside it (mapping keys, values and list items at any depth)
+        redacted. A number that is personal data (``{"phone": 4155550132}``) becomes its placeholder
+        string; other numbers, booleans and None are kept."""
         if isinstance(value, str):
             return self.redact(value)
         if isinstance(value, Mapping):
-            return {key: self.redact_value(item) for key, item in value.items()}
+            return {
+                (self.redact(key) if isinstance(key, str) else key): self.redact_value(item)
+                for key, item in value.items()
+            }
         if isinstance(value, (list, tuple)):
             return [self.redact_value(item) for item in value]
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            text = str(value)
+            redacted = self.redact(text)
+            return redacted if redacted != text else value
         return value
+
+    def reserve_existing(self, text: str) -> None:
+        """Number new placeholders after the ones already in ``text`` (so a second pass over
+        redacted text never reuses ``[PHONE_1]`` for a different value)."""
+        for match in re.finditer(r"\[([A-Z]+)_(\d+)\]", text or ""):
+            kind, number = match.group(1), int(match.group(2))
+            if number > self._next[kind]:
+                self._next[kind] = number
 
 
 def redact_pii(text: str, secret_redact: Optional[Callable[[str], str]] = None) -> str:

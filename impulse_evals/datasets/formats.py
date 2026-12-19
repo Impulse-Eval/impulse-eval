@@ -96,11 +96,12 @@ def _read_text(path: Path) -> str:
     raise DatasetFileError(error)
 
 
-def source_digest(path: PathArg) -> str:
-    """SHA-256 of the dataset file, or of every data file of a folder (names and bytes)."""
+def source_digest(path: PathArg, format: str = "auto") -> str:  # noqa: A002
+    """SHA-256 of the dataset file, or of every data file of a folder (names and bytes) that
+    ``read_dataset`` reads with ``format``."""
     target = Path(path)
     digest = hashlib.sha256()
-    files = _folder_files(target) if target.is_dir() else [target]
+    files = _folder_files(target, format) if target.is_dir() else [target]
     for file in files:
         digest.update(file.name.encode("utf-8") + b"\0")
         with file.open("rb") as handle:
@@ -211,7 +212,9 @@ def _read_jsonl(text: str, prefix: str, parsed: ParsedDataset) -> Iterator[tuple
             except RecordError as exc:
                 parsed.problem(f"{prefix}item 1: {exc}")
             return
-    for number, line in enumerate(text.splitlines(), start=1):
+    # Line ends are "\n" / "\r\n" only: str.splitlines() would also split on U+2028 inside JSON strings.
+    for number, line in enumerate(text.split("\n"), start=1):
+        line = line.rstrip("\r")
         if not line.strip():
             continue
         parsed.seen += 1
@@ -231,8 +234,8 @@ def _int_or_none(value: str, column: str) -> Optional[int]:
     if not value:
         return None
     try:
-        number = int(float(value)) if "." in value else int(value)
-    except ValueError:
+        number = int(float(value)) if "." in value or "e" in value.lower() else int(value)
+    except (ValueError, OverflowError):   # also inf / nan / 1e400
         raise RecordError(f"{column}: must be a whole number") from None
     return number
 
@@ -334,7 +337,11 @@ def _records(path: Path, fmt: str, parsed: ParsedDataset) -> Iterable[tuple[str,
             raise DatasetFileError(f"{path}: the folder holds no .jsonl, .json or .csv files")
         for file in files:
             parsed.files.append(file.name)
-            yield from _read_one_file(file, fmt, parsed, prefix=f"{file.name}: ")
+            try:
+                yield from _read_one_file(file, fmt, parsed, prefix=f"{file.name}: ")
+            except DatasetFileError as exc:   # one unreadable file in a folder skips that file only
+                parsed.seen += 1
+                parsed.problem(f"{file.name}: skipped: {exc}")
     else:
         parsed.files.append(path.name)
         yield from _read_one_file(path, fmt, parsed, prefix="")

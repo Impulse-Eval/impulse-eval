@@ -230,10 +230,65 @@ def test_no_redact_keeps_text_but_never_keys(impulse_project, monkeypatch):
     assert any("Redaction is OFF" in line for line in summary.lines())
 
 
+def test_unicode_line_separators_survive_a_round_trip(impulse_project):
+    from impulse_evals.datasets.store import import_dataset, load_dataset
+
+    record = _call("c-1")
+    record["turns"][2]["text"] = "line separator and \u0085 next line"
+    source = _write_jsonl(impulse_project.root / "prod.jsonl", [record])
+    import_dataset(source, "prod")
+    assert " " in load_dataset("prod").calls[0].turns[2].text
+
+
+def test_file_names_with_personal_data_are_redacted_in_the_manifest(impulse_project):
+    from impulse_evals.datasets.store import import_dataset
+
+    folder = impulse_project.root / "calls"
+    folder.mkdir()
+    (folder / "4155550132.json").write_text("{not json", encoding="utf-8")
+    _write_jsonl(folder / "good.jsonl", [_call("c-1")])
+    summary = import_dataset(folder, "prod")
+    text = json.dumps(summary.manifest.model_dump())
+    assert "4155550132" not in text and "[PHONE_1]" in text
+
+
+def test_call_id_pseudonyms_are_keyed(impulse_project):
+    import hashlib
+
+    from impulse_evals.datasets.store import import_dataset, load_dataset
+
+    source = _write_jsonl(impulse_project.root / "prod.jsonl", [_call("4155550132")])
+    import_dataset(source, "prod")
+    call_id = load_dataset("prod").calls[0].call_id
+    assert call_id != "call-" + hashlib.sha256(b"4155550132").hexdigest()[:12]
+    assert (impulse_project.root / ".impulse" / "datasets" / ".pseudonym-key").is_file()
+    import_dataset(source, "prod")
+    assert load_dataset("prod").calls[0].call_id == call_id   # stable across imports
+
+
+def test_bad_numbers_in_csv_and_platform_files_skip_the_record(tmp_path):
+    from impulse_evals.datasets.formats import read_dataset
+
+    path = tmp_path / "calls.csv"
+    path.write_text("call_id,speaker,text,start_ms\na,caller,hi,1e400\nb,caller,hi,inf\nc,caller,hi,5\n", encoding="utf-8")
+    assert [record.call_id for record in read_dataset(path).records] == ["c"]
+    lk = tmp_path / "lk.json"
+    lk.write_text('{"items": [{"type": "message", "role": "user", "content": ["hi"], "metrics": {"started_speaking_at": NaN}}]}', encoding="utf-8")
+    assert read_dataset(lk).records[0].turns[0].start_ms is None
+
+
+def test_importing_the_dataset_cli_module_first_works():
+    import subprocess
+    import sys
+
+    code = "import impulse_evals.cli_datasets, impulse_evals.cli_scenario_packs; from impulse_evals.cli import app"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True).returncode == 0
+
+
 def test_invalid_names_are_refused(impulse_project):
     from impulse_evals.datasets.store import DatasetError, validate_name
 
-    for name in ("../x", "con", "a b", "", "-x"):
+    for name in ("../x", "con", "a b", "", "-x", "prod."):
         with pytest.raises(DatasetError):
             validate_name(name)
     assert validate_name("prod-dec.v2_1") == "prod-dec.v2_1"

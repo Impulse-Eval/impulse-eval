@@ -54,7 +54,8 @@ __all__ = [
 
 DATASETS_DIR = Path(".impulse") / "datasets"
 LARGE_DATASET_CALLS = 500
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+# No trailing "." (Windows drops it, so "prod." and "prod" would share a folder).
+NAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9_-])?$")
 _WINDOWS_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 NO_REDACT_WARNING = (
     "Redaction is OFF for dataset {name} (--no-redact): raw call text, which may hold personal data, is "
@@ -70,6 +71,7 @@ class DatasetError(ValueError):
 class DatasetManifest(BaseModel):
     name: str
     source_path: str
+    source_id: str = ""                   # hash of the resolved source path (the path itself may be redacted)
     source_sha256: str
     format: str
     imported_at: str
@@ -135,6 +137,12 @@ def dataset_dir(name: str, root: PathArg = DATASETS_DIR) -> Path:
     return Path(root) / validate_name(name)
 
 
+def source_id(path: PathArg) -> str:
+    import hashlib
+
+    return hashlib.sha256(str(Path(path).resolve()).encode("utf-8")).hexdigest()
+
+
 def effective_outcome(record: CallRecord, labels: Mapping[str, Mapping[str, Any]]) -> str:
     """A user label (``impulse dataset label``) wins over the imported outcome."""
     label = labels.get(record.call_id)
@@ -175,9 +183,32 @@ def read_json_file(path: Path, default: Any) -> Any:
         raise DatasetError(f"{path}: cannot read ({type(exc).__name__})") from None
 
 
-def _redact_record(record: CallRecord, secret_redact: Optional[Callable[[str], str]]) -> tuple[CallRecord, Counter[str], bool]:
+PSEUDONYM_KEY_FILE = ".pseudonym-key"
+
+
+def pseudonym_key(root: PathArg = DATASETS_DIR) -> bytes:
+    """The random key of this folder's call-ID pseudonyms (``<root>/.pseudonym-key``, git-ignored,
+    never in a report): a keyed hash cannot be reversed by trying every phone number."""
+    path = Path(root) / PSEUDONYM_KEY_FILE
+    try:
+        value = path.read_text(encoding="ascii").strip()
+        if len(value) >= 32:
+            return value.encode("ascii")
+    except (OSError, UnicodeDecodeError):
+        pass
+    import secrets
+
+    value = secrets.token_hex(32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(value + "\n", encoding="ascii")
+    return value.encode("ascii")
+
+
+def _redact_record(
+    record: CallRecord, secret_redact: Optional[Callable[[str], str]], key: bytes = b""
+) -> tuple[CallRecord, Counter[str], bool]:
     """The redacted copy of one call (one ``PiiRedactor`` per call), its counts, and whether the call ID
-    was rewritten."""
+    was rewritten (``call-<keyed hash>``)."""
     redactor = PiiRedactor(secret_redact=secret_redact)
     data = record.model_dump(mode="json")
     call_id = record.call_id
@@ -185,8 +216,9 @@ def _redact_record(record: CallRecord, secret_redact: Optional[Callable[[str], s
     rewritten = probe != call_id
     if rewritten:
         import hashlib
+        import hmac
 
-        call_id = "call-" + hashlib.sha256(record.call_id.encode("utf-8")).hexdigest()[:12]
+        call_id = "call-" + hmac.new(key, record.call_id.encode("utf-8"), hashlib.sha256).hexdigest()[:12]
     data["call_id"] = call_id
     for key in ("failure_note", "started_at"):
         if isinstance(data.get(key), str):
@@ -221,7 +253,7 @@ def _secret_only(record: CallRecord, secret_redact: Optional[Callable[[str], str
 
 
 def redact_records(
-    parsed: ParsedDataset, *, redact: bool, secret_redact: Optional[Callable[[str], str]]
+    parsed: ParsedDataset, *, redact: bool, secret_redact: Optional[Callable[[str], str]], key: bytes = b""
 ) -> tuple[list[CallRecord], Counter[str], int]:
     """Redacted copies of every parsed call, the total counts, and how many call IDs were rewritten."""
     counts: Counter[str] = Counter()
@@ -230,7 +262,7 @@ def redact_records(
     used: set[str] = set()
     for record in parsed.records:
         if redact:
-            clean, call_counts, changed = _redact_record(record, secret_redact)
+            clean, call_counts, changed = _redact_record(record, secret_redact, key)
             counts.update(call_counts)
             rewritten += int(changed)
         else:
@@ -243,14 +275,18 @@ def redact_records(
 
 
 def build_manifest(
-    name: str, source: Path, parsed: ParsedDataset, records: list[CallRecord], counts: Counter[str], rewritten: int, redact: bool
+    name: str, source: Path, parsed: ParsedDataset, records: list[CallRecord], counts: Counter[str], rewritten: int,
+    redact: bool, format: str = "auto",  # noqa: A002
 ) -> DatasetManifest:
     outcomes = Counter(record.outcome for record in records)
     languages = Counter(record.language or "unknown" for record in records)
+    # File names can hold personal data (a file per caller number): redacted like the calls.
+    shown = (lambda text: PiiRedactor().redact(text)) if redact else (lambda text: text)
     return DatasetManifest(
         name=name,
-        source_path=str(source.resolve()),
-        source_sha256=source_digest(source),
+        source_path=shown(str(source.resolve())),
+        source_id=source_id(source),
+        source_sha256=source_digest(source, format),
         format=parsed.format,
         imported_at=_now(),
         redacted=redact,
@@ -259,7 +295,7 @@ def build_manifest(
         skipped=parsed.skipped,
         outcomes={key: outcomes.get(key, 0) for key in ("failed", "passed", "unknown")},
         languages=dict(languages.most_common()),
-        problems=list(parsed.problems),
+        problems=[shown(problem) for problem in parsed.problems],
         call_ids_rewritten=rewritten,
         impulse_version=_version(),
     )
@@ -282,19 +318,23 @@ def import_dataset(
     parsed = read_dataset(source, format)
     if not parsed.records:
         details = f"; first problem: {parsed.problems[0]}" if parsed.problems else ""
-        raise DatasetError(f"no valid call in {source}{details}")
-    records, counts, rewritten = redact_records(parsed, redact=redact, secret_redact=secret_redact)
-    manifest = build_manifest(name, source, parsed, records, counts, rewritten, redact)
+        message = f"no valid call in {source}{details}"
+        raise DatasetError(PiiRedactor().redact(message) if redact else message)
 
     from impulse_evals.reporter import ensure_impulse_dir
 
+    # .impulse/ (with its .gitignore) first, before anything is written inside it.
     ensure_impulse_dir(Path(root).parent if Path(root).name == "datasets" else Path(root))
-    folder.mkdir(parents=True, exist_ok=True)
+    Path(root).mkdir(parents=True, exist_ok=True)
     # Belt and braces: the datasets folder ignores itself even when .impulse/ has no .gitignore
     # (a folder created by hand or by an older version).
     ignore = Path(root) / ".gitignore"
     if not ignore.is_file():
         ignore.write_text("*\n", encoding="utf-8")
+    key = pseudonym_key(root) if redact else b""
+    records, counts, rewritten = redact_records(parsed, redact=redact, secret_redact=secret_redact, key=key)
+    manifest = build_manifest(name, source, parsed, records, counts, rewritten, redact, format)
+    folder.mkdir(parents=True, exist_ok=True)
     lines = "".join(json.dumps(record.model_dump(mode="json"), ensure_ascii=False) + "\n" for record in records)
     _write_text_atomic(folder / "calls.jsonl", lines)
     write_json_file(folder / "manifest.json", manifest.model_dump(mode="json"))
@@ -316,7 +356,8 @@ def load_dataset(name: str, root: PathArg = DATASETS_DIR) -> StoredDataset:
         text = (folder / "calls.jsonl").read_bytes().decode("utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         raise DatasetError(f"{folder / 'calls.jsonl'}: cannot read ({type(exc).__name__})") from None
-    for line in text.splitlines():
+    # split("\n"), not splitlines(): JSON written with ensure_ascii=False keeps U+2028 / U+0085 raw.
+    for line in text.split("\n"):
         if line.strip():
             calls.append(CallRecord.model_validate_json(line))
     labels = read_json_file(folder / "labels.json", {})
