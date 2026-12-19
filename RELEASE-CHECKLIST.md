@@ -8,7 +8,7 @@ For the maintainer. Nothing here has been run against PyPI or TestPyPI: the buil
 - [ ] `git status` is clean and you are on the release commit (`main`, after the merge).
 - [ ] The version in `pyproject.toml` (`[project] version`) is the one you want, and `docs/changelog.md` has a section for it (move the "Unreleased" entries under the new version and date). The version is never bumped by the build.
 - [ ] `README.md` renders on PyPI: PyPI shows the README as the project page, where **relative links** (`docs/...`, `ROADMAP.md`, `LICENSE`) do not resolve. Apply the README fix from `changes/s.md` (absolute GitHub links), or accept broken links on PyPI.
-- [ ] The full test suite passes on Python 3.11, 3.12 and 3.14: `python -m pytest -q`.
+- [ ] The full test suite passes on Python 3.11, 3.12, 3.13 and 3.14 (the CI matrix; locally at least 3.11, 3.12 and 3.14): `python -m pytest -q`.
 - [ ] `impulse run examples/config.yaml --dry-run` and `impulse run examples/quickstart/config.yaml --dry-run` both exit 0 in a new virtual environment.
 - [ ] `python scripts/build_skill_reference.py` leaves no change (`git status` stays clean).
 - [ ] A secret scan of the working tree finds nothing (for example `gitleaks detect --source . --no-git`).

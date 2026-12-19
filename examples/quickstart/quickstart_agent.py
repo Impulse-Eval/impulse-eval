@@ -39,10 +39,9 @@ _NUMBER = r"(\d{1,2}|" + "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True)) 
 _PARTY_RE = re.compile(
     r"(?i)(?:\bfor\s+" + _NUMBER + r"\b(?!\s*(?::|am\b|pm\b|o'?clock|p\.m\.|a\.m\.|in the\b|tonight\b|thirty\b))"
     r"|\b" + _NUMBER + r"\s+(?:people|persons|guests|adults|of us|diners)\b"
-    r"|\bparty of\s+" + _NUMBER + r"\b"
-    r"|\btable for\s+" + _NUMBER + r"\b)"
+    r"|\bparty of\s+" + _NUMBER + r"\b)"
 )
-_BARE_NUMBER_RE = re.compile(r"(?i)^\D*" + _NUMBER + r"\D*$")
+_BARE_NUMBER_RE = re.compile(r"(?i)\b" + _NUMBER + r"\b")
 _DAY_RE = re.compile(
     r"(?i)\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
     r"\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|"
@@ -52,19 +51,26 @@ _DAY_RE = re.compile(
 _HOUR_WORDS = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
 _TIME_RE = re.compile(
     r"(?i)\b(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\d{1,2}:\d{2}|noon|midday|"
-    r"(?:\d{1,2}|" + _HOUR_WORDS + r")\s*o'?clock|"
-    r"(?:half past\s+)?(?:\d{1,2}|" + _HOUR_WORDS + r")(?:\s+thirty)?\s+(?:in the (?:evening|afternoon)|tonight|pm|am))"
+    r"(?:\d{1,2}|" + _HOUR_WORDS + r")\s*o'?clock|" + _HOUR_WORDS + r"\s+(?:pm|am))"
 )
-_BARE_TIME_RE = re.compile(r"(?i)\b(\d{1,2}(?::\d{2})?|" + _HOUR_WORDS + r"(?:\s+thirty)?)\b")
+# "seven in the evening", "half past seven": only after "at", or as the answer to "What time ...?"
+# (so "a table for two tonight" is not read as the time "two").
+_SPOKEN_TIME = r"((?:half past\s+)?(?:\d{1,2}|" + _HOUR_WORDS + r")(?:\s+thirty)?(?:\s+(?:in the (?:evening|afternoon)|tonight))?)"
+_AT_TIME_RE = re.compile(r"(?i)\bat\s+" + _SPOKEN_TIME + r"\b")
+_ANSWER_TIME_RE = re.compile(r"(?i)\b" + _SPOKEN_TIME + r"\b")
 _NAME_RE = re.compile(
     r"(?i:my name is|my name's|name is|name's|under the name|under|it's|it is|this is|i am|i'm)\s+"
     r"([A-Z][a-zA-Z'\-]+(?:\s+[A-Z][a-zA-Z'\-]+)?)"
 )
-_NOT_NAMES = {"Harbor", "Bistro", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "I", "Yes", "No"}
+_NOT_NAMES = {
+    "Harbor", "Bistro", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "I", "Yes",
+    "No", "Thanks", "Thank", "Please", "Sure", "Okay", "Ok", "Sorry", "Hi", "Hello", "Great", "Perfect", "It",
+}
 
 _HOURS_WORDS = re.compile(r"(?i)\b(open|opening|close|closing|hours|what time)\b")
 _BOOK_WORDS = re.compile(r"(?i)\b(book|booking|reserve|reservation|table)\b")
-_HUMAN_WORDS = re.compile(r"(?i)\b(human|person|manager|staff|someone|real person|agent)\b")
+_HUMAN_WORDS = re.compile(r"(?i)\b(human|manager|staff|real person|speak to|talk to|transfer)\b")
+_NO_WORDS = re.compile(r"(?i)^\W*(no|nope|nah)\b|\b(don't|do not|no need|not now|never ?mind|not interested)\b")
 _BYE_WORDS = re.compile(r"(?i)\b(bye|goodbye|that's all|that is all|nothing else|no thanks|no, thank|that's it)\b")
 _MONDAY = re.compile(r"(?i)\bmonday\b")
 
@@ -98,12 +104,14 @@ def _answer_to(question: str | None, text: str) -> dict:
     day = _DAY_RE.search(text)
     if day:
         found["day"] = day.group(1)
-    time = _TIME_RE.search(text) or (_BARE_TIME_RE.search(text) if question == "time" else None)
+    time = _TIME_RE.search(text) or _AT_TIME_RE.search(text)
+    if time is None and question == "time":
+        time = _ANSWER_TIME_RE.search(text)
     if time:
         found["time"] = time.group(1)
     size = _party_size(text)
     if size is None and question == "party_size":
-        bare = _BARE_NUMBER_RE.match(text.strip())
+        bare = _BARE_NUMBER_RE.search(text)
         if bare:
             word = bare.group(1)
             size = int(word) if word.isdigit() else _WORD_NUMBERS.get(word.lower())
@@ -123,25 +131,53 @@ def _answer_to(question: str | None, text: str) -> dict:
     return found
 
 
-def _replay(history) -> tuple[dict, str | None, bool, bool]:
-    """``(details, pending question, booking started, booked)`` from the earlier turns."""
-    details: dict = {}
-    question: str | None = None
-    started = booked = False
+class _Call:
+    """The booking state of one call, rebuilt from the history on every turn."""
+
+    def __init__(self) -> None:
+        self.details: dict = {}
+        self.question: str | None = None   # the detail the agent asked for last
+        self.started = False
+        self.booked = False
+
+    def caller_says(self, text: str) -> str | None:
+        """Apply one caller turn; returns what happened: "cancelled", "monday", or None."""
+        if self.booked:
+            return None
+        found = _answer_to(self.question, text) if (self.started or _BOOK_WORDS.search(text)) else {}
+        if _NO_WORDS.search(text) and not found:
+            if self.started:
+                self.started, self.details = False, {}
+                return "cancelled"
+            return None
+        if _BOOK_WORDS.search(text) and not _NO_WORDS.search(text):
+            self.started = True
+        if not self.started:
+            return None
+        for key, value in found.items():
+            if key not in self.details or key == self.question:   # an answer to the question replaces
+                self.details[key] = value
+        if _MONDAY.search(str(self.details.get("day", ""))):
+            self.details.pop("day")
+            return "monday"
+        return None
+
+    def agent_said(self, text: str) -> None:
+        self.question = next((key for key, asked in _QUESTIONS.items() if asked in text), None)
+        if text.startswith("Your table is booked"):
+            self.booked = True
+
+
+def _replay(history) -> _Call:
+    call = _Call()
     for turn in history or []:
         role = (turn.get("role") if isinstance(turn, dict) else getattr(turn, "role", "")) or ""
         text = (turn.get("content") if isinstance(turn, dict) else getattr(turn, "content", "")) or ""
         if role in ("user", "caller"):
-            if _BOOK_WORDS.search(text):
-                started = True
-            if started and not booked:
-                for key, value in _answer_to(question, text).items():
-                    details.setdefault(key, value)
+            call.caller_says(text)
         else:
-            question = next((key for key, asked in _QUESTIONS.items() if asked in text), None)
-            if text.startswith("Your table is booked") or text.startswith("All set"):
-                booked = True
-    return details, question, started, booked
+            call.agent_said(text)
+    return call
 
 
 def _book(details: dict) -> dict:
@@ -171,22 +207,22 @@ def respond(user_text, history):
     text = (user_text or "").strip()
     if not text:
         return GREETING
-    details, question, started, booked = _replay(history)
+    call = _replay(history)
 
-    if _HUMAN_WORDS.search(text) and not _BOOK_WORDS.search(text):
+    if _HUMAN_WORDS.search(text) and not call.started:
         return "Of course. I will transfer you to a member of our staff now."
-    if _BOOK_WORDS.search(text) and not booked:
-        started = True
-    if started and not booked:
-        for key, value in _answer_to(question, text).items():
-            details.setdefault(key, value)
-        if details.get("day") and _MONDAY.search(str(details["day"])):
-            details.pop("day")
-            return "I'm sorry, we are closed on Mondays. " + _QUESTIONS["day"]
-        missing = [key for key in _QUESTIONS if not details.get(key)]
+    event = call.caller_says(text)
+    if event == "cancelled":
+        return "No problem, I have not booked anything. Is there anything else I can help with?"
+    if event == "monday":
+        return "I'm sorry, we are closed on Mondays. " + _QUESTIONS["day"]
+    if call.started and not call.booked:
+        missing = [key for key in _QUESTIONS if not call.details.get(key)]
         if missing:
             return _QUESTIONS[missing[0]]
-        return _book(details)
+        return _book(call.details)
+    if _BYE_WORDS.search(text) or (_NO_WORDS.search(text) and not _HOURS_WORDS.search(text)):
+        return "Thank you for calling Harbor Bistro. Goodbye!"
     if _HOURS_WORDS.search(text):
         return HOURS + " Would you like to book a table?"
     if _BYE_WORDS.search(text) or re.search(r"(?i)\bthank", text):

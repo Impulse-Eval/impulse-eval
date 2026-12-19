@@ -17,7 +17,7 @@ Under `## Unreleased` in `docs/changelog.md`:
 ### Added
 - **The 5-minute example** (`examples/quickstart/`, [docs/quickstart-5-minutes.md](quickstart-5-minutes.md)): a rule-based restaurant phone agent (no model, no network) with two short text scenarios. `--dry-run` needs no model; a real run needs one model for the caller and the judge (hosted with a key, or Ollama). `QUICKSTART_BUG=1` plants a bug (a booking confirmed without the tool call) that the deterministic tool-call check catches.
 - **`impulse doctor` says how to fix each problem**: after the summary, a "How to fix:" list gives a plain-language fix for every FAIL row (missing key with the PowerShell and bash commands, unknown model string, refused key, rate limit, unreachable model server or Ollama, missing extra, missing PyTorch, audio conversion, agent not running, bad dataset file, ...). Rows with the same fix share one line. The table rows themselves are unchanged.
-- New `impulse doctor` rows: keys that are set but cannot work as pasted (quotes, a line break, a placeholder; FAIL, or INFO when the model ping still passed with that key, except a line break; the value is never shown), every `datasets:` file checked with the dataset validator (FAIL when unreadable or no call is valid; INFO with the first problems by line number and field, never values), audio conversion tools in voice mode (pydub, `audioop-lts` on Python 3.13+, ffmpeg; INFO only), a TCP check of the LiveKit server in `agent.livekit.url` (no room is joined), the `realtime` extra (websockets >= 13), and an INFO row on a Python newer than the tested versions. No new paid call.
+- New `impulse doctor` rows: keys that are set but cannot work as pasted (quotes, a line break, a placeholder; FAIL, or INFO when it still works: the model ping passed with it, or the HTTP / Realtime adapter strips it; the value is never shown), every `datasets:` file checked with the dataset validator (FAIL when unreadable or no call is valid; INFO with the first problems by line number and field, never values), audio conversion tools in voice mode (pydub, `audioop-lts` on Python 3.13+, ffmpeg; INFO only), a TCP check of the LiveKit server in `agent.livekit.url` (no room is joined), the `realtime` extra (websockets >= 13), and an INFO row on a Python newer than the tested versions. No new paid call.
 - PyPI metadata: project URLs (homepage, docs, source, issues, changelog), more classifiers (`Framework :: Pytest`, `Operating System :: OS Independent`, topics) and keywords. The sdist leaves out the build's planning files, `RELEASE-CHECKLIST.md`, local virtual environments and build output. `RELEASE-CHECKLIST.md` lists the exact build, check, TestPyPI and PyPI commands (nothing is uploaded by the project).
 
 ### Changed
@@ -113,12 +113,14 @@ Rows added in this release:
 
 | row | status | what it checks |
 |---|---|---|
-| `key <NAME>` | FAIL / INFO | a key that is set but wrapped in quotes, has a line break or space inside, or is a placeholder (FAIL; INFO when every model using it passed its ping, except a line break); spaces at either end (INFO). The value is never shown. |
+| `key <NAME>` | FAIL / INFO | a key that is set but wrapped in quotes, has a line break or space inside, or is a placeholder (FAIL; INFO when it still works: every model using it passed its ping, or the HTTP / Realtime adapter strips it); spaces at either end (INFO). The value is never shown. |
 | `dataset <name>` | PASS / FAIL / INFO | each `datasets:` file read with the dataset validator: the number of valid calls; FAIL when it cannot be read or holds no valid call; INFO with the first problems (line numbers and field names) when records are skipped. |
 | `audio conversion` | PASS / INFO | voice mode: pydub, `audioop-lts` (Python 3.13+) and ffmpeg, needed only for MP3 / OGG / FLAC audio. Never FAIL. |
 | `livekit server` | PASS / FAIL | `adapter: livekit`: a TCP connect to the host and port of `agent.livekit.url` (no room is joined). |
 | `realtime extra` | PASS / FAIL | `adapter: realtime`: websockets 13 or newer. |
-| `python version` | INFO | Python newer than the tested versions (3.11, 3.12, 3.14). |
+| `python version` | INFO | Python newer than the tested versions (3.11 to 3.14). |
+
+In the same section, the LiveKit sentence that says the connection itself is not checked becomes: "For `adapter: livekit`, `impulse doctor` checks that the LiveKit server answers (a TCP connect to `agent.livekit.url`); the agent joining a room is not checked."
 
 `impulse doctor` makes no paid call beyond the existing 5-token model pings (and the voice provider round trip for HTTP voice providers).
 ```

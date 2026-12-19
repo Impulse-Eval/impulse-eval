@@ -52,7 +52,7 @@ __all__ = [
 
 Row = tuple[str, str, str]
 
-TESTED_PYTHONS = ((3, 11), (3, 12), (3, 14))   # the CI matrix runs 3.11 to 3.14
+TESTED_PYTHONS = ((3, 11), (3, 12), (3, 13), (3, 14))   # the CI matrix (.github/workflows/ci.yml)
 NEWEST_TESTED = (3, 14)
 REALTIME_MIN_WEBSOCKETS = 13
 LIVEKIT_CONNECT_TIMEOUT_S = 5.0
@@ -130,26 +130,48 @@ def _role_key_name(cfg: ProjectConfig, role: str, toml: Optional[TomlConfig]) ->
     return name
 
 
-def _agent_key_names(cfg: ProjectConfig) -> list[str]:
+_AGENT = "agent"
+_AGENT_STRIPS = "agent "   # shown as "agent"; the adapter strips the value before sending it
+
+
+def _agent_key_names(cfg: ProjectConfig) -> list[tuple[str, str]]:
+    """``(variable, user)`` for the agent's keys. The HTTP and Realtime adapters strip the value first
+    (``http_adapter``, ``realtime_adapter``); the LiveKit adapter does not."""
     agent = cfg.agent
-    names: list[Optional[str]] = []
+    names: list[tuple[Optional[str], str]] = []
     if agent.adapter == "livekit" and agent.livekit is not None:
-        names += [agent.livekit.api_key_env, agent.livekit.api_secret_env]
+        names += [(agent.livekit.api_key_env, _AGENT), (agent.livekit.api_secret_env, _AGENT)]
     if agent.adapter == "http" and agent.http is not None:
-        names.append(agent.http.api_key_env)
+        names.append((agent.http.api_key_env, _AGENT_STRIPS))
     if agent.adapter == "realtime" and agent.realtime is not None:
-        names.append(agent.realtime.api_key_env)
-    return [name.strip() for name in names if isinstance(name, str) and name.strip()]
+        names.append((agent.realtime.api_key_env, _AGENT_STRIPS))
+    return [(name.strip(), user) for name, user in names if isinstance(name, str) and name.strip()]
+
+
+def _key_status(value: str, users: list[str], passed: set[str]) -> Optional[tuple[str, str]]:
+    """The row status for one key value and its users, without false FAILs: a model role whose ping
+    passed accepted the value as it is, and an agent adapter that strips the value sends it stripped."""
+    problem = key_shape_problem(value)
+    if problem is None or problem[0] != "FAIL":
+        return problem
+    strict = [user for user in users if user == _AGENT or (user.endswith(" model") and user not in passed)]
+    if strict:
+        return problem
+    if _AGENT_STRIPS in users:
+        stripped = key_shape_problem(value.strip())
+        if stripped is not None and stripped[0] == "FAIL":
+            return stripped
+    return "INFO", problem[1] + "; it still works here (accepted by the provider, or stripped), but fix it before it breaks"
 
 
 def key_shape_rows(
     cfg: ProjectConfig, toml: Optional[TomlConfig], passed_checks: Iterable[str] = ()
 ) -> list[Row]:
     """One row per key variable (model roles and the agent's keys) whose value cannot work as set.
-    A role whose model or key does not resolve is skipped: its model row already fails. A key used only
-    by model roles whose ping passed (``passed_checks`` holds "primary model", ...) is INFO, not FAIL:
-    the provider accepted it, so the doctor must not call it broken; a line break stays FAIL (HTTP
-    clients refuse it in a header, so a run that sends it differently would still fail)."""
+    A role whose model or key does not resolve is skipped: its model row already fails. FAIL only when
+    some user really sends the value as it is and is not known to accept it (``_key_status``): a model
+    role whose 5-token ping passed (``passed_checks`` holds "primary model", ...) or an adapter that
+    strips the value makes it INFO, so the doctor never calls a working key broken."""
     passed = set(passed_checks)
     from impulse_evals.config import ROLES, ConfigError, resolve_key
 
@@ -163,17 +185,16 @@ def key_shape_rows(
             continue
         if name:
             users.setdefault(name, []).append(f"{role} model")
-    for name in _agent_key_names(cfg):
-        users.setdefault(name, []).append("agent")
+    for name, user in _agent_key_names(cfg):
+        users.setdefault(name, []).append(user)
     rows: list[Row] = []
     for name, used_by in users.items():
-        problem = key_shape_problem(resolve_key(name, toml))
+        value = resolve_key(name, toml)
+        problem = _key_status(value, used_by, passed) if value else None
         if problem is not None:
             status, text = problem
-            pinged = all(user in passed for user in used_by) and "agent" not in used_by
-            if status == "FAIL" and pinged and "line break" not in text:
-                status, text = "INFO", text + "; the provider still accepted it, but fix it before it breaks"
-            rows.append((status, f"key {name}", f"the value of {name} (used by: {', '.join(used_by)}) {text}"))
+            shown = ", ".join(dict.fromkeys(user.strip() for user in used_by))
+            rows.append((status, f"key {name}", f"the value of {name} (used by: {shown}) {text}"))
     return rows
 
 
@@ -307,12 +328,18 @@ def dataset_rows(cfg: ProjectConfig, redact: Callable[[str], str] = _identity) -
     for index, source in enumerate(cfg.datasets):
         check = f"dataset {source.name}"
         shown = _shown_path(source.path, cfg.config_dir)
-        report = validate_dataset_file(source.path, source.format)
+        try:
+            report = validate_dataset_file(source.path, source.format)
+        except Exception as exc:  # noqa: BLE001 - e.g. a folder that cannot be listed: a row, not a crash
+            why = (getattr(exc, "strerror", None) or "").strip() or type(exc).__name__
+            rows.append(("FAIL", check, redact(f"datasets[{index}].path {shown}: cannot read it ({why})")))
+            continue
+        problems = [str(problem).replace(source.path, shown) for problem in report.problems]
         if not report.ok:
             error = (report.error or "no valid call found").replace(source.path, shown)
             rows.append(("FAIL", check, redact(f"datasets[{index}].path {shown}: {error}")))
-            if report.problems:
-                rows.append(("INFO", check, redact(_problems_text(report.problems))))
+            if problems:
+                rows.append(("INFO", check, redact(_problems_text(problems))))
             continue
         plural = "" if report.calls == 1 else "s"
         rows.append(("PASS", check, f"{shown}: {report.calls} valid call{plural} ({report.format})"))
@@ -321,7 +348,7 @@ def dataset_rows(cfg: ProjectConfig, redact: Callable[[str], str] = _identity) -
                 (
                     "INFO",
                     check,
-                    redact(f"{report.skipped} record(s) skipped (impulse run leaves them out): {_problems_text(report.problems)}"),
+                    redact(f"{report.skipped} record(s) skipped (impulse run leaves them out): {_problems_text(problems)}"),
                 )
             )
     return rows
@@ -493,6 +520,8 @@ def fix_for(status: str, check: str, detail: str) -> Optional[str]:
             return _INSTALL_EXTRA.format(extra=extra.group(1))
         return "start your Pipecat bot first, then check agent.pipecat.url and mode (docs/adapters.md, Pipecat)"
     if check == "realtime handshake":
+        if "websockets" in detail or "No module named" in detail:
+            return _INSTALL_EXTRA.format(extra="realtime")
         return (
             "start the Realtime server first (Hugging Face: speech-to-speech serve), then check agent.realtime.url; "
             "for a hosted server set the key named in agent.realtime.api_key_env (docs/realtime-adapter.md)"

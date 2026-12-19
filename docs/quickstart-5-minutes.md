@@ -33,7 +33,7 @@ impulse doctor examples/quickstart/config.yaml
 impulse run examples/quickstart/config.yaml
 ```
 
-- **What success looks like.** The dry run prints `2 scenarios, 2 passed, 0 failed` and exits `0`. `impulse doctor` ends with `All checks passed.`; when a row says FAIL, the "How to fix:" lines under the summary say what to do. The real run writes `.impulse/runs/<run_id>/report.html`.
+- **What success looks like.** The dry run prints `2 scenarios, 2 passed, 0 failed` and exits `0`. `impulse doctor` prints `All checks passed.` (sometimes followed by "Suggestions:"); when a row says FAIL, the "How to fix:" lines under the summary say what to do. The real run writes `.impulse/runs/<run_id>/report.html`.
 - **Status: verified offline only.** The dry run, `impulse doctor`, and a full run with the model calls mocked were run on Windows with Python 3.11, 3.12 and 3.14. A run with a real model was **not** made for this release (no key and no Ollama on the build machine); see [What was verified](#what-was-verified).
 
 ## Details

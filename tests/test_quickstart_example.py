@@ -95,9 +95,37 @@ def test_a_phrase_is_not_taken_as_the_name(agent):
     assert _calls(replies) == []
 
 
-def test_refuses_mondays(agent):
-    replies = _talk(agent, "I want to book a table for Monday at 7 pm for 2")
-    assert "closed on Mondays" in replies[0] and _calls(replies) == []
+def test_refuses_mondays_then_takes_another_day(agent, monkeypatch):
+    monkeypatch.delenv("QUICKSTART_BUG", raising=False)
+    replies = _talk(agent, "I want to book a table for Monday at 7 pm for 2", "Tuesday then", "Ana Silva")
+    assert "closed on Mondays" in replies[0]
+    assert replies[1] == agent._QUESTIONS["name"]
+    calls = _calls(replies)
+    assert len(calls) == 1 and calls[0]["arguments"]["day"] == "Tuesday"
+
+
+def test_no_after_the_hours_ends_politely_instead_of_starting_a_booking(agent):
+    replies = _talk(agent, "Hello, are you open on Sunday evening?", "No thanks, I don't need a table.")
+    assert "Goodbye" in replies[1]
+
+
+def test_no_during_a_booking_cancels_it(agent):
+    replies = _talk(agent, "Can I book a table?", "Actually no, never mind.")
+    assert "not booked anything" in replies[1] and _calls(replies) == []
+
+
+def test_tonight_is_not_read_as_a_time_and_table_for_a_time_is_not_a_party(agent):
+    replies = _talk(agent, "A table for two tonight, please")
+    assert replies[0] == agent._QUESTIONS["time"]
+    replies = _talk(agent, "Can I get a table for 7:30 on Friday?")
+    assert replies[0] == agent._QUESTIONS["party_size"]
+
+
+def test_party_size_answer_takes_the_first_whole_number(agent, monkeypatch):
+    monkeypatch.delenv("QUICKSTART_BUG", raising=False)
+    replies = _talk(agent, "Book Friday at 8 pm", "Four, including someone who uses a wheelchair", "Kim Park")
+    calls = _calls(replies)
+    assert len(calls) == 1 and calls[0]["arguments"]["party_size"] == 4
 
 
 def test_answers_opening_hours_and_says_goodbye(agent):

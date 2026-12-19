@@ -107,19 +107,56 @@ def test_doctor_quoted_key_accepted_by_the_ping_is_info_only(impulse_project, mo
     result = cli.invoke("doctor", _config(impulse_project, judge=_judge(primary=HOSTED_MODEL)))
     text = cli.text(result)
     assert result.exit_code == 0, text
-    assert [row for row in _table_rows(result, "INFO") if "key OPENAI_API_KEY" in row and "still accepted" in row], text
+    assert [row for row in _table_rows(result, "INFO") if "key OPENAI_API_KEY" in row and "it still works here" in row], text
     assert SECRET not in result.output
     assert [fix for fix in _fixes(result) if fix.startswith("- key OPENAI_API_KEY:")], text
 
 
-def test_doctor_key_with_a_line_break_fails_even_when_the_ping_passes(impulse_project, mock_llm, cli, monkeypatch):
-    mock_llm.set_default("OK")
+@pytest.mark.parametrize("ping_ok, status, code", [(True, "INFO", 0), (False, "FAIL", 2)], ids=["ping-passed", "ping-failed"])
+def test_doctor_key_with_a_line_break(impulse_project, mock_llm, cli, monkeypatch, ping_ok, status, code):
+    if ping_ok:
+        mock_llm.set_default("OK")
+    else:
+        mock_llm.responder = _refuse_key
     monkeypatch.setenv("OPENAI_API_KEY", SECRET + "\r\n")
     result = cli.invoke("doctor", _config(impulse_project, judge=_judge(primary=HOSTED_MODEL)))
     text = cli.text(result)
-    assert result.exit_code == 2, text
-    assert [row for row in _table_rows(result, "FAIL") if "key OPENAI_API_KEY" in row and "line break" in row], text
+    assert result.exit_code == code, text
+    assert [row for row in _table_rows(result, status) if "key OPENAI_API_KEY" in row and "line break" in row], text
     assert SECRET not in result.output
+
+
+def test_doctor_http_agent_key_with_a_trailing_line_break_is_info(impulse_project, mock_llm, cli, monkeypatch):
+    # The HTTP adapter strips the value before sending it: no false FAIL.
+    async def fake_open(host, port):
+        return object(), _FakeWriter()
+
+    mock_llm.set_default("OK")
+    monkeypatch.setattr(asyncio, "open_connection", fake_open)
+    monkeypatch.setenv("IMPULSE_TEST_AGENT_KEY", SECRET + "\n")
+    config = impulse_project.write_config(
+        [impulse_project.scenario("doctor_probe", metrics=["UNIV-013"])],
+        agent={"adapter": "http", "http": {"url": "http://localhost:8080/turn", "api_key_env": "IMPULSE_TEST_AGENT_KEY"}},
+    )
+    result = cli.invoke("doctor", config)
+    text = cli.text(result)
+    assert result.exit_code == 0, text
+    assert [row for row in _table_rows(result, "INFO") if "key IMPULSE_TEST_AGENT_KEY" in row], text
+    assert SECRET not in result.output
+
+
+def test_doctor_dataset_folder_that_cannot_be_read_is_a_fail_row(impulse_project, mock_llm, cli, monkeypatch):
+    from impulse_evals.datasets import formats
+
+    def boom(path, format="auto"):  # noqa: A002
+        raise PermissionError(13, "Permission denied")
+
+    mock_llm.set_default("OK")
+    monkeypatch.setattr(formats, "validate_dataset_file", boom)
+    result = cli.invoke("doctor", _dataset_config(impulse_project, "data"))
+    text = cli.text(result)
+    assert result.exit_code == 2, text
+    assert [row for row in _table_rows(result, "FAIL") if "dataset prod" in row and "Permission denied" in row], text
 
 
 def test_doctor_quoted_agent_key_is_a_fail_row(impulse_project, mock_llm, cli, monkeypatch):
