@@ -14,8 +14,10 @@
 - Independent review pass (subagent) done; all 14 findings fixed with tests (commit 087417d).
 - changes/a.md written.
 
+- Full suite: 3.11, 3.12, 3.14 each 4710 passed, 15 skipped (2026-12-20).
+
 ## Next
-- Full suite on 3.11 / 3.12 / 3.14, then report to the lead.
+- Nothing; track complete. Waiting for the lead's merge.
 
 ## Last commit
-- 36ecff8 docs(datasets): changes/a.md shared-file text
+- see git log (track complete after "chore: Track A progress final")
