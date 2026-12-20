@@ -39,8 +39,15 @@ Nothing in code or example files broke; the fixes are README text (changes/s.md,
   that still work, dataset rows crash-proof and path-shortened, 3.13 counted as tested, realtime fix line,
   five example-agent parsing / loop bugs (with tests), docs wording; docs/cli.md text moved to changes/s.md.
 
+- Full suites (2026-12-20, one at a time, separate venvs, each installed with `pip install -e ".[dev]"`):
+  3.12 5014 passed, 11 skipped; 3.11 5014 passed, 11 skipped; 3.14 5014 passed, 11 skipped.
+  `impulse run examples/config.yaml --dry-run` and `examples/quickstart/config.yaml --dry-run` exit 0 in
+  each venv (6/6 and 2/2 passed).
+- Cleanup: `.venv311`, `.venv314`, the fresh-venv clone and all dist output deleted; only the track's own
+  `.venv` remains (git-ignored).
+
 ## Next
-- Full suites 3.11 / 3.12 / 3.14 (memory permitting); dry runs in the 3.11 / 3.14 venvs; delete extra venvs.
+- Nothing; track complete. Waiting for the lead's merge.
 
 ## Last commit
 - see `git log` (Track S).
