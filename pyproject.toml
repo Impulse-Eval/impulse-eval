@@ -50,7 +50,8 @@ local = ["faster-whisper", "transformers", "soundfile"]
 # Light local voice (local_light): Kokoro ONNX TTS + faster-whisper STT, no PyTorch. kokoro-onnx 0.6.1
 # declares Requires-Python <3.14; on 3.14 install it with --ignore-requires-python (see the docs).
 light = ['kokoro-onnx>=0.6.1,<0.7; python_version < "3.14"', "faster-whisper"]
-dev = ["pytest-asyncio", "ruff", "mypy"]
+# Track D: the server extra's packages are in dev too, so CI runs the impulse serve tests.
+dev = ["pytest-asyncio", "ruff", "mypy", "fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 # OpenAI Realtime-compatible adapter (agent.adapter: realtime). websockets is already a base dependency;
 # the extra pins the version whose asyncio client the adapter uses.
 realtime = ["websockets>=13"]
@@ -58,6 +59,8 @@ realtime = ["websockets>=13"]
 # text-to-speech model. Overlaps [local] (which adds faster-whisper for the local_hf provider); torch is
 # the user's own install choice, as for [local].
 hf-local = ["transformers", "soundfile", "huggingface_hub"]
+# Track D: the self-hosted API (impulse serve). python-multipart reads dataset uploads.
+server = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 
 [project.scripts]
 impulse = "impulse_evals.cli:app"

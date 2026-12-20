@@ -41,6 +41,9 @@ from impulse_evals.datasets.source import DatasetSource, check_dataset_sources
 # Built-in scenario packs (Track A): the scenario_packs: list, expanded by load_config.
 from impulse_evals.scenario_packs import ScenarioPackRef, expand_scenario_packs
 
+# Audio detectors (Track D): the detectors: block, off and report-only by default (docs/detectors.md).
+from impulse_evals.detectors.config import DetectorConfig, detector_config_problems
+
 # ------------------------------------------------------------------------------------------------
 # Errors
 # ------------------------------------------------------------------------------------------------
@@ -107,6 +110,9 @@ NOISE_HTTP_TEXT_ONLY_WARNING = (
 )
 
 STANDARD_KEY_NAMES = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "IMPULSE_VOICE_API_KEY")
+# Track D: secrets of the API server and the detector integrations, redacted like the keys above
+# (4+ characters, whatever their length; see secret_values / static_key_names).
+INTEGRATION_KEY_NAMES = ("IMPULSE_SERVER_TOKEN", "DETECTIF_API_KEY")
 
 ROLES = ("primary", "fast", "simulator")
 MODEL_ENV_VARS = {
@@ -318,7 +324,8 @@ class ProjectConfig(BaseModel):
     scenarios: list[Scenario] = []
     datasets: list[DatasetSource] = []    # production datasets (docs/production-datasets.md)
     scenario_packs: list[Union[str, ScenarioPackRef]] = []   # built-in packs (docs/scenario-packs.md)
-    config_dir: Path                      # folder of the config file
+    detectors: list[DetectorConfig] = []  # Track D: audio detectors, off by default (docs/detectors.md)
+    config_dir: Path                     # folder of the config file
     warnings: list[str] = []              # every config warning, in SPEC.md section 8.2 order
 
 
@@ -545,6 +552,8 @@ def load_config(path: str | os.PathLike[str]) -> ProjectConfig:
     _check_voice_config(cfg)
     domain_warnings = _check_scenarios(cfg)
     check_dataset_sources(cfg.datasets, cfg.config_dir)   # production datasets: shape only
+    for field_path, message in detector_config_problems(cfg.detectors, cfg.voice_config is not None):   # Track D
+        raise ConfigError(field_path, message)
 
     warnings = list(domain_warnings)
     if not cfg.metrics.enabled:
@@ -1263,7 +1272,7 @@ def secret_values(
     ``extra_values`` (key values the caller already holds); longest first. Values of 4+ characters,
     except a value found only through the ``*_API_KEY`` name rule, which needs 12+ characters
     (``_wildcard_values``: a placeholder such as ``MAPS_API_KEY=book`` is no key)."""
-    names = set(STANDARD_KEY_NAMES) | {name for name in extra_names if name}
+    names = set(STANDARD_KEY_NAMES) | set(INTEGRATION_KEY_NAMES) | {name for name in extra_names if name}
     values: set[str] = {value for value in extra_values if isinstance(value, str)}
     if toml is not None:
         names |= set(toml.keys)
@@ -1302,6 +1311,7 @@ def static_key_names() -> list[str]:
     names = list(STANDARD_KEY_NAMES)
     names += [_fallback_key_name(target) for target in PROVIDER_KEY_ALIASES.values()]
     names += [name for name in PROVIDER_KEY_NAMES.values() if name]
+    names += list(INTEGRATION_KEY_NAMES)   # Track D
     return list(dict.fromkeys(names))
 
 

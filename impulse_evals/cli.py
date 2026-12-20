@@ -720,6 +720,11 @@ def run_command(
     show_notice = not dry_run and _privacy_notice_due()
     if show_notice:   # before the runner sends anything
         _echo(PRIVACY_NOTICE)
+    if not dry_run:   # Track D: Detectif detectors on this run's audio: audio leaves the machine (once)
+        from impulse_evals.detectors.notice import detectif_entries, notice_lines
+
+        for line in notice_lines(detectif_entries(cfg, run_audio_only=True)):
+            _echo(line)
     from impulse_evals.repeat import plan_repeats   # --repeat N: every scenario N times (repeat.py)
 
     plan = plan_repeats(cfg, repeat)
@@ -819,6 +824,11 @@ def _finish_run(
 
         # plan.config: the scenarios a real run would run (dataset scenarios and --repeat copies included).
         for line in dry_run_lines(plan.config, toml):
+            _echo(_redact(line))
+        # Track D: detector checks and audio minutes (docs/detectors.md); nothing without detectors:.
+        from impulse_evals.detectors.estimate import dry_run_lines as detector_dry_run_lines
+
+        for line in detector_dry_run_lines(plan.config):
             _echo(_redact(line))
         _echo("Dry run: --fail-on is not applied.")
         return
@@ -2208,6 +2218,15 @@ models_app = typer.Typer(
 )
 models_app.command("hf")(_guarded(hf_models_command))
 app.add_typer(models_app, name="models")
+
+# Track D, Step 27: impulse serve (the self-hosted API; FastAPI is imported only when it runs).
+from impulse_evals import cli_serve as _cli_serve  # noqa: E402
+
+_cli_serve.register(app)
+# Track D, Step 29: impulse dataset detect (detectors on the recordings of imported calls).
+from impulse_evals import cli_detectors as _cli_detectors  # noqa: E402
+
+_cli_detectors.register(app)
 
 if __name__ == "__main__":
     app()
