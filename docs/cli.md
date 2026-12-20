@@ -17,8 +17,9 @@ impulse compare RUN_A RUN_B                                       # what got bet
 ```
 
 - Exit code 0 means success.
-- Exit code 1 means Impulse ran and found a problem. For `impulse run`, that is the `--fail-on` condition.
+- Exit code 1 means Impulse ran and found a problem. For `impulse run`, that is the `--fail-on` condition, met by a judged problem.
 - Exit code 2 means a usage or setup problem.
+- Exit code 3 (`impulse run` only) means the run is incomplete: nothing failed at the `--fail-on` level, but a scenario got no verdict (agent unreachable, provider outage, no usable judge answer).
 - A run writes `.impulse/runs/<run_id>/` with `run.json` and `report.html`. How to read the report: [Reading the report](reading-the-report.md).
 
 Words used on this page: TTS is text-to-speech, and STT is speech-to-text.
@@ -45,14 +46,18 @@ Words used on this page: TTS is text-to-speech, and STT is speech-to-text.
 | `impulse compare` | diffs two runs; exits 1 on a critical regression (a critical assertion newly fails, or a scenario newly errors), and with `--fail-on high` also on a high regression |
 | `impulse convert-failure` | turns a failed scenario into a regression scenario |
 | `impulse calibrate` | measures how often the judge agrees with human labels |
+| `impulse dataset` | imports production calls (redacted locally), turns them into scenarios, triages and clusters them |
+| `impulse scenario-pack` | lists and shows the built-in scenario packs |
+| `impulse models hf` | finds Hugging Face Hub models for a role, with the routes that can run them |
 
 ### Exit codes
 
 | exit code | meaning |
 |---|---|
 | 0 | success |
-| 1 | `impulse run`: the `--fail-on` condition is met; `impulse compare`: a critical regression (with `--fail-on high`, also a high regression); `impulse generate` / `impulse convert-failure`: the model's answer was still invalid after one retry, or the model call failed |
+| 1 | `impulse run`: the `--fail-on` condition is met by a judged problem (with `--repeat`, a pass rate below `--pass-rate`); `impulse compare`: a critical regression (with `--fail-on high`, also a high regression); `impulse generate` / `impulse convert-failure` / the LLM steps of `impulse dataset`: the model's answer was still invalid after one retry, or the model call failed |
 | 2 | usage or configuration error (the message names the exact field, for example `scenarios[1].expected_tool_calls[0].name`), any `FAIL` row in `impulse doctor`, a run that cannot be found, end of input at a prompt ("Aborted."), or an unexpected error |
+| 3 | `impulse run` only: no judged problem at the `--fail-on` level, but at least one scenario has no verdict (below). Exit code 1 wins when a judged problem is found too. Before this release these cases exited 1 (2 for an error that ended the whole run). |
 
 ### impulse init
 
@@ -109,6 +114,8 @@ impulse doctor [CONFIG]
   - `adapter: custom`: the `agent adapter` row, `PASS custom adapter {module}:{attr} imported (a subclass of AgentInterface)` or `FAIL` with the loading error. The class is imported, never created. An `INFO` row `agent connection` says "not checked by impulse doctor (custom adapter)";
   - `adapter: http`: the `agent http` row, a plain TCP connection to the turn URL's host and port with nothing sent (`PASS reachable: {url}` or `FAIL cannot connect to {url}: {error}`). When `api_key_env` is set, an `HTTP agent key` row says whether that variable is set. An `INFO` row `agent connection` says "the turn endpoint is not called by impulse doctor", since a turn can have side effects.
 - Voice providers, when the config has `voice_config`. `litellm` is checked like `openai_compatible`: the TTS row synthesizes a short phrase, and the STT row transcribes it.
+  - `adapter: realtime`: connects to `agent.realtime.url`, waits for `session.created`, sends `session.update` and waits for `session.updated`, then closes (no turn is sent). Also checks the `agent.realtime.api_key_env` variable when one is named ([Realtime adapter](realtime-adapter.md)).
+- Hugging Face models (judge, simulator, `provider: huggingface` voice): the model exists on the Hub, its task fits the role, the route can serve it, `HF_TOKEN` is set, valid and allowed to call Inference Providers, a gated model's licence is accepted, local libraries and model size against memory, and the model card's languages against the scenario languages (an `INFO` warning). It never makes a paid call or downloads a model ([Hugging Face](hugging-face.md)).
 - Noise simulation (experimental), only when a `noise` block is set: an `INFO` row `noise simulation` that says the feature is experimental and lists the noise levels (or that noise is ignored in text mode), and one row per noise file, `noise file {name}`. It is `PASS` with the sample rate, channels and length; `FAIL` when the sample rate is outside 8000 to 192000 Hz; and adds an `INFO` row when the rate is below 16000 Hz or the file is shorter than 1 s ([Voice testing](voice-testing.md#noise-simulation-experimental)).
 
 Result:
@@ -146,6 +153,7 @@ Asks the primary model for scenarios that test the agent described by the system
 
 ```bash
 impulse run CONFIG [--reporter json|html|all] [--dry-run] [--concurrency N] [--fail-on critical|high|any] [--embed-audio|--no-embed-audio]
+            [--sample N] [--junit-xml PATH] [--repeat N] [--pass-rate R]
 ```
 
 Runs every scenario of `CONFIG` and writes `.impulse/runs/<run_id>/`: `run.json`, `scenarios/<name>.json` (always), and `report.html` (for `--reporter html` or `all`).
@@ -157,6 +165,10 @@ Runs every scenario of `CONFIG` and writes `.impulse/runs/<run_id>/`: `run.json`
 | `--concurrency` | 1 | scenarios run at the same time (at least 1); Pipecat configs always run one at a time |
 | `--fail-on` | `[defaults] fail_on`, else `high` | which conditions make the run exit 1 (below) |
 | `--embed-audio` / `--no-embed-audio` | `--embed-audio` | embed each turn's WAV (caller and agent) and the full call recording in `report.html` as data URIs (self-contained, shareable), or link the files in `audio/` by relative path (the report then plays audio only next to its `audio/` folder; only `audio/<name>.wav` paths are linked, as only `.wav` files in `audio/` are embedded) |
+| `--sample N` | none | run at most N calls of each `datasets:` entry (the same calls every time) ([Production datasets](production-datasets.md)) |
+| `--junit-xml PATH` | none | also write JUnit XML: one test case per scenario; `<failure>` for a judged problem at the `--fail-on` level (rule and turn in the message), `<error>` for a scenario with no verdict, `<skipped>` in a dry run or for a diverged replay ([CI and pytest](ci-and-pytest.md#junit-xml)) |
+| `--repeat N` | 1 | run every scenario N times in one run (`name #1` ... `name #N`); print the pass rate per scenario, flag flaky scenarios, write `repeat.json` in the run folder ([CI and pytest](ci-and-pytest.md#repeat-runs-and-flaky-scenarios)) |
+| `--pass-rate R` | 1 | with `--repeat`: the pass rate (0-1) each scenario needs at the `--fail-on` level; below it the run exits 1. Repeats with no verdict are not counted; when they could decide it, exit 3 |
 
 Messages you may see:
 
@@ -184,19 +196,21 @@ Wrote .impulse\runs\20261019T124757Z-3a7dc3\report.html
 Dry run: --fail-on is not applied.
 ```
 
-The mode in the summary line is `dry run`, `text mode`, or `voice mode`. A failed scenario looks like `  FAIL  no_cancel_expected      UNIV-025 poor`.
+The mode in the summary line is `dry run`, `text mode`, or `voice mode`. A failed scenario looks like `  FAIL  no_cancel_expected      UNIV-025 poor`. With production datasets, the summary line adds ", N diverged (not counted)" when replays diverged, and a diverged scenario's line shows `DIVERGED` and the reason. With `--dry-run` and a `datasets:` block, the output adds "Dataset scenarios: N (...)" and an estimate of the LLM calls a real run makes; when a role uses a hosted Hugging Face model, it also prints an upper estimate of the hosted calls per role. Both estimates count `--repeat`.
 
 #### --fail-on
 
-Each level includes everything above it, and a scenario error exits 1 at every level:
+Each level includes everything above it. A judged problem at the level exits 1; a scenario with no verdict exits 3 at every level (unless a judged problem also exits 1):
 
-| level | exit code 1 when |
-|---|---|
-| `critical` | any `critical` assertion fails, or any scenario has an `error` (including a critical check the judge could not evaluate) |
-| `high` (default) | also: any `high` assertion fails, a `high` assertion got no judge verdict ("high assertion had no verdict"), or any scenario's UNIV-019 or UNIV-025 is `poor` (both count as severity high) |
-| `any` | any scenario has `passed == False`: any failed assertion of any severity, any poor metric that is neither skipped nor informational, or any error |
+| level | exit code 1 when | exit code 3 when (and no exit-1 condition) |
+|---|---|---|
+| `critical` | any `critical` assertion fails | any scenario has an `error` (the agent was unreachable or crashed, a simulator, judge or voice provider call failed), or a critical check the judge could not evaluate |
+| `high` (default) | also: any `high` assertion fails, or any scenario's UNIV-019 or UNIV-025 is `poor` (both count as severity high) | also: a `high` assertion got no judge verdict ("high assertion had no verdict") |
+| `any` | any failed assertion of any severity, or any poor metric that is neither skipped nor informational | as for `high` |
 
-- When the condition is met, the run prints `--fail-on {level}: exit 1` and one line per reason, for example `  - clinic_appointment_booking: critical assertion failed: dpdp.consent_before_pii`.
+- A connection error, timeout or provider error that ends the whole run before any scenario finishes also exits 3.
+- A diverged replay (production datasets) is never a failure and never a missing verdict: it does not change the exit code.
+- When the run exits 1, it prints `--fail-on {level}: exit 1` and one line per reason, for example `  - clinic_appointment_booking: critical assertion failed: dpdp.consent_before_pii`, then the scenarios without a verdict, if any.
 - Set the default for a folder with `fail_on` under `[defaults]` in `.impulse/config.toml`. The flag overrides it.
 
 **Provider errors on one line.** Errors from an LLM provider (raised through LiteLLM) are shown on one line everywhere:
@@ -222,7 +236,7 @@ The format:
 - No call reaches the stopped model after the stop, not even the "return JSON only" retry of a check that was already running.
 - The stop is per model and `custom_llm_provider`. Two roles with the same model string but different providers stop separately.
 - A delay under 60 seconds does not stop anything. A delay of 59.9 s is shown rounded up as `retry after 60 s` but still does not stop.
-- Such a scenario has an error, so the run exits 1 at every `--fail-on` level. Wait for the quota to reset, or switch the model, and run again.
+- Such a scenario has no verdict, so the run exits 3 at every `--fail-on` level (1 when a judged problem is found too). Wait for the quota to reset, or switch the model, and run again.
 
 #### --dry-run
 
@@ -313,7 +327,7 @@ Wrote .impulse\runs\compare_20261019T124757Z-3a7dc3_vs_20261019T124759Z-8315f8.h
 
 - **1 on a critical regression.** That is a scenario present in both runs where:
   - an assertion of severity `critical` is `fail` in `RUN_B` and was not `fail` in `RUN_A`; or
-  - it has no error in `RUN_A` and an error in `RUN_B` (it newly errors). An example is "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` exit 1.
+  - it has no error in `RUN_A` and an error in `RUN_B` (it newly errors). An example is "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` exit 3 (no verdict).
 - When such a scenario passed in `RUN_A`, its line under the regressions also shows the note `scenario error: {error}`.
 - An error in both runs, or only in `RUN_A`, is not a critical regression. Added scenarios never count.
 - **Any new error counts, environment errors included.** Examples: a LiveKit worker that declined the job, or a bot that was not running. Either makes `impulse compare` exit 1. On flaky test infrastructure, check the `scenario error:` note first. It may not be a regression of your agent.
@@ -357,6 +371,50 @@ impulse calibrate DIR
 - Prints, per item, whether the judge agrees with the human label. Then it prints the item count, the skipped count, the agreement rate, and Cohen's kappa.
 - Exit code 0, or 2 when the folder or an item file is invalid or a judge call raises.
 - The item format and how to read the result: [Calibration](calibration.md).
+
+### impulse dataset
+
+Production call datasets ([Production datasets](production-datasets.md)). Every import is redacted locally before anything is stored or sent to a model. Exit codes: 0 success; 1 when an LLM step fails (an answer still invalid after one retry, or the model call raised); 2 for a usage, file or configuration error.
+
+| command | options |
+|---|---|
+| `impulse dataset import PATH --name NAME` | `--format auto\|jsonl\|csv\|livekit\|pipecat` (default auto), `--no-redact` |
+| `impulse dataset list` | |
+| `impulse dataset show NAME` | |
+| `impulse dataset to-scenarios NAME` | `--mode resimulate\|replay\|both` (default resimulate), `--only failed\|all` (default failed), `--out DIR` (default `scenarios/production/` next to `--config`, else in the current folder), `--per-cluster N`, `--sample N`, `--system-prompt FILE`, `--config FILE`, `--language CODE`, `--offline`, `--yes` |
+| `impulse dataset remove NAME` | `--yes` (required without a terminal) |
+| `impulse dataset triage NAME` | `--system-prompt FILE` or `--config FILE` (one is required), `--sample N`, `--min-confidence X` (default 0.6), `--yes` |
+| `impulse dataset label NAME [CALL_ID failed\|passed]` | `--accept-above X`, `--include-passed` |
+| `impulse dataset cluster NAME` | `--method llm\|keywords` (default llm), `--config FILE`, `--yes` |
+
+- Models: the primary model from `--config`, else `IMPULSE_MODEL_PRIMARY` or `.impulse/config.toml` (as for `impulse generate`).
+- LLM steps print a cost estimate first and ask on a terminal (`--yes` skips the question; without a terminal they go on).
+- Triage results are suggestions with a confidence, never final labels; a malformed or low-confidence answer is "needs review".
+
+New options on other commands:
+
+- `impulse generate --dataset NAME` (repeatable): the dataset's production tests, which the model must not duplicate.
+- `impulse compare` prints "Diverged replays (not compared, never a regression): ..." when a scenario diverged in either run.
+
+### impulse scenario-pack
+
+```bash
+impulse scenario-pack list
+impulse scenario-pack show NAME [--variant V] [--language CODE]
+```
+
+`list` lists the built-in packs; `show` prints a pack as YAML for `scenarios:`. Exit code 2 for an unknown pack, variant or language. To run a pack, list it under `scenario_packs:` in config.yaml ([Scenario packs](scenario-packs.md)).
+
+### impulse models hf
+
+```bash
+impulse models hf --task llm|stt|tts [--provider NAME] [--search TEXT] [--language CODE] [--limit N] [--json]
+```
+
+- Lists Hugging Face Hub models for a role (`llm`: judge and simulator; `stt`: speech-to-text; `tts`: text-to-speech), filtered by pipeline tag and, with `--provider`, by Inference Provider.
+- Each line shows the routes that can run the model (the Inference Providers serving it now, and `local` when it runs with `impulse-evals[hf-local]`), its languages, its licence and whether it is gated.
+- Works without a token; `HF_TOKEN` is sent when set. Answers are cached for 10 minutes in `.impulse/cache/hf/`.
+- Exit code 0, or 2 when the Hub cannot be reached ([Hugging Face](hugging-face.md)).
 
 ## Next steps
 

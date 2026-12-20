@@ -49,6 +49,7 @@ This page mirrors [METRICS.md](../METRICS.md), the normative definition of every
 - **Turn numbers** (`turn_index`, "turn {n}" in a reason) are 1-based positions in the transcript, counting both speakers. `max_turns` always counts user turns.
 - **A metric whose situation never occurs** (for example no interruption) is skipped with a reason, never failed. UNIV-023 is the exception: it runs even when no tool was called.
 - **Which metrics run:** the scenario's `metrics` list (empty means every universal judge metric, UNIV-001 through UNIV-023). UNIV-025 is added when the scenario has tool expectations, and VOICE-011 in voice mode. A scenario fails when any metric that is neither skipped nor informational is `poor`.
+- **Diverged replays.** A replayed production call that **diverged** (the agent's reply no longer fit the recorded caller's next turn) is not evaluated: no metric or assertion runs on it, and it is neither a pass nor a failure ([Production datasets](production-datasets.md)).
 
 ### Universal metrics
 

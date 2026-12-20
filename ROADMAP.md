@@ -6,7 +6,7 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 ## Quick version
 
 - **What it is.** The features planned after 0.1.0, and the small known issues to fix soon. Nothing planned here is built yet; what 0.1.0 cannot do today is in [Known limitations](docs/known-limitations.md).
-- **What comes first.** Repeated samples per scenario, more degraded caller audio (background noise is in 0.1.0 as an experimental feature; packet loss, a low-quality microphone, and noise that continues after the caller stops speaking are still planned), and deliberate barge-in by the simulated caller.
+- **What comes first.** More degraded caller audio (background noise is in 0.1.0 as an experimental feature; packet loss, a low-quality microphone, and noise that continues after the caller stops speaking are still planned), deliberate barge-in by the simulated caller, and verifying the GitHub Action on real GitHub runners.
 - **How to influence it.** Open an issue or a discussion on GitHub, or upvote an existing one. Contributions are welcome ([Contributing](docs/contributing.md)).
 
 ## Details
@@ -15,9 +15,9 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 
 | Planned | What it adds |
 |---|---|
-| Repeated samples per scenario | Run each scenario several times in one run, with a pass rate, to tell flaky results from real failures. |
+| Repeat runs over time | `impulse run --repeat N` runs every scenario N times back to back. Still planned: spreading repeats over time, and a per-scenario `repeat:` key in config.yaml. |
 | Degraded caller audio | Background noise is in 0.1.0 (experimental; see [Voice testing](docs/voice-testing.md#noise-simulation-experimental)). Still planned for the simulated caller: packet loss, a low-quality microphone, and noise that continues after the caller stops speaking. |
-| Deliberate barge-in | Execute `inject_events`, so the simulated caller interrupts on purpose, plus a turn-taking score. |
+| Deliberate barge-in | Execute `inject_events`, so the simulated caller interrupts on purpose, plus a turn-taking score and a barge-in scenario pack. Today no adapter can make the simulated caller talk over the agent; the Realtime adapter is a likely first target (`input_audio_buffer.speech_started` while the agent speaks). |
 | End-state check hook | Let your own code check your backend after a call, for example that a booking really exists. |
 | Audio-native simulated caller | `simulator.mode: audio_native`, a caller that talks in audio instead of text turned into speech. |
 
@@ -28,7 +28,22 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 | Compressed report audio (v1.1) | Smaller HTML reports, with audio in a compressed format browsers play. |
 | Per-stage latency for every adapter | Speech-to-text, language model and text-to-speech timings in the report. Today only Pipecat reports them, as information. |
 | `impulse summary` | One page across many runs: several agents, text and voice, and trends over time. |
-| `impulse import` | Judge real production calls offline with the same checks, and turn failures into regression scenarios. |
+| Judge note for voice runs | Tell the judge that agent lines in a voice run are speech-to-text output, so a mishearing is not graded as the agent's mistake. Under consideration: the judge prompt is fixed text today. |
+
+### Production datasets
+
+| Planned | What it adds |
+|---|---|
+| Vapi, Retell and Bland importers | Today you convert their exports to Impulse JSONL ([cookbook](docs/production-datasets.md)). Planned: direct importers once their export formats are confirmed from official docs. |
+| Personal-name redaction | Pattern redaction does not catch names; an optional local name-recognition step is planned. |
+| More redaction coverage | Spoken numbers split across turns are not joined yet; spoken digits in other languages (for example Hindi "nau aath saat") are planned, English digit words only today. |
+| Audio redaction | Imported recordings (`audio_path`) are kept as a reference only and are not redacted. |
+
+### CI
+
+| Planned | What it adds |
+|---|---|
+| GitHub Action on real runners | The composite action (`action.yml`) is tested locally with bash but has not run on GitHub Actions yet. Planned: verify it on Linux, macOS and Windows runners and publish it to the Marketplace once a release is tagged. |
 
 ### Voices, adapters and packs
 
@@ -39,6 +54,8 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 | Ready-made hosted-platform adapters | Adapters for platforms such as Vapi and Retell. Today you write them with `adapter: custom`. |
 | More compliance packs | Packs for more regions and industries, including community packs through a plugin route. |
 | More Pipecat transports | Pipecat over Daily, SmallWebRTC or LiveKit, and starting bot processes for you. |
+| Realtime over WebRTC | The Realtime adapter speaks WebSocket only; the WebRTC handshake (`POST /v1/realtime/calls`) is planned. Also a documented list of the voice names the Hugging Face speech-to-speech TTS engines accept (today `agent.realtime.voice` is passed through unchanged). |
+| Hugging Face voice on hosted routes | Per-language model selection for hosted text-to-speech (`models_by_language` is used by the local route only), a language hint for hosted speech-to-text, and word timings when a provider returns them in another shape. |
 
 ### Small known issues
 

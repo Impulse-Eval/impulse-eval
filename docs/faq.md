@@ -101,7 +101,35 @@ A skipped metric never fails a scenario; its reason says which case applies.
 
 ### Why did my scenario fail with an error instead of a verdict?
 
-An error means the conversation or a critical check could not be completed. For example, the agent could not be reached, a turn timed out, or your agent raised. It also happens when the judge returned no usable verdict for a critical assertion. The scenario fails and `impulse run` exits 1 at every `--fail-on` level ([Troubleshooting](troubleshooting.md)).
+An error means the conversation or a critical check could not be completed. For example, the agent could not be reached, a turn timed out, or your agent raised. It also happens when the judge returned no usable verdict for a critical assertion. The scenario has no verdict, and `impulse run` exits 3 at every `--fail-on` level (1 when another scenario has a judged problem) ([Troubleshooting](troubleshooting.md)).
+
+### Why did `impulse run` exit 3?
+
+Nothing failed at your `--fail-on` level, but at least one scenario got no verdict: the agent was not reachable or crashed, a model provider returned an error (a rate limit, an outage), or the judge's answer could not be read. The lines after the summary name each scenario and its error. Fix the environment and run again; exit 3 is never a judgement about your agent ([CI and pytest](ci-and-pytest.md#exit-codes)).
+
+### Can I test my agent on real calls that went wrong?
+
+Yes. Export them as JSONL or CSV (or point Impulse at LiveKit or Pipecat transcripts), run `impulse dataset import`, then `impulse dataset to-scenarios`. Personal data is redacted on your machine before anything is stored or sent to a model ([Production datasets](production-datasets.md)).
+
+### Why is a replayed call "diverged" instead of failed?
+
+Replay sends the caller's original words. When your agent answers differently, the original next line may no longer make sense, so continuing would test a conversation no caller would have. Impulse stops and marks it diverged, which never counts as a failure. Use re-simulate mode to test those calls.
+
+### Does redaction catch everything?
+
+No. It catches phone numbers, emails, card, account and ID numbers, OTPs and street addresses in many spoken and written forms, but not personal names, and audio is never redacted. Review a sample with `impulse dataset show` before sharing anything.
+
+### Can Impulse test the Hugging Face speech-to-speech pipeline?
+
+Yes, with `agent.adapter: realtime` pointed at `ws://localhost:8765/v1/realtime`. The pipeline is the agent under test; its language model is your choice ([Realtime adapter](realtime-adapter.md)).
+
+### Can I use any Hugging Face voice model?
+
+Any Hub model that supports the task through one of three routes: an Inference Provider that serves it, a dedicated Inference Endpoint you deploy, or locally with `impulse-evals[hf-local]`. Many voice models are not served by any hosted provider; local voice models can be slow on a laptop CPU; some have non-commercial licences (shown by `impulse models hf`) ([Hugging Face](hugging-face.md)).
+
+### Can I use Hugging Face models as the judge?
+
+Yes: `huggingface/<provider>/<org>/<model>` through LiteLLM, with your own `HF_TOKEN`. Small or local judges are weaker and can give false passes or failures; use a strong judge for release gates and calibrate a small one first ([Calibration](calibration.md)).
 
 ### Does inject_events work?
 

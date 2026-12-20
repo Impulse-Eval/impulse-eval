@@ -14,7 +14,7 @@ impulse run examples/config.yaml --dry-run
 ```
 
 - **What success looks like.** This dry run of the example agent exits with code 0. It prints one `PASS` line per scenario for all six scenarios (verified). A dry run makes no model call, so its results are not verdicts. A real run needs judge models ([Getting started](getting-started.md)).
-- **Pass or fail.** A scenario fails on any failed assertion, any `poor` metric, or an error. `--fail-on` decides which failures make `impulse run` exit 1.
+- **Pass or fail.** A scenario fails on any failed assertion, any `poor` metric, or an error. `--fail-on` decides which failures make `impulse run` exit 1; a scenario with no verdict (an error) makes it exit 3 ([CLI reference](cli.md#exit-codes)).
 
 ## Details
 

@@ -132,9 +132,9 @@ These are fragments of the `scenarios:` list; the full file is [examples/config.
   - the scenario's error becomes "critical check {rule_id} could not be evaluated: judge returned no verdict";
   - every other result is kept;
   - the run warning "Critical checks not evaluated (judge returned no verdict): {scenario_name}:{rule_id}, ..." lists every such check;
-  - the scenario fails, and `impulse run` exits 1 at every `--fail-on` level.
+  - the scenario has no verdict, and `impulse run` exits 3 at every `--fail-on` level (1 when another scenario has a judged problem).
 
-  `high` and `medium` rules with no verdict stay plain skips in the results; a `high` rule with no verdict still makes `impulse run --fail-on high` (the default) exit 1, with the reason "high assertion had no verdict".
+  `high` and `medium` rules with no verdict stay plain skips in the results; a `high` rule with no verdict makes `impulse run --fail-on high` (the default) exit 3, with the reason "high assertion had no verdict" (1 when a judged problem is found too).
 - **Small judges.** The primary model string may name 14B parameters or fewer while the run includes a critical rule. Then Impulse warns: "Judge model {model} looks small (<= 14B parameters). Critical verdicts from small judges are unreliable; run impulse calibrate before trusting them." See [Calibration](calibration.md).
 
 ### dpdp: Digital Personal Data Protection Act 2023

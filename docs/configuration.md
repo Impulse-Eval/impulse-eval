@@ -147,7 +147,7 @@ Every other key has a default. A block written with no body (for example `judge:
 | key | default | meaning |
 |---|---|---|
 | `type` | `voice` | `voice`, `chat`, or `multimodal`; chat metrics skip for `voice` agents |
-| `adapter` | `generic` | `generic`, `livekit`, `pipecat`, `http`, or `custom` ([Adapters](adapters.md)) |
+| `adapter` | `generic` | `generic`, `livekit`, `pipecat`, `http`, `realtime`, or `custom` ([Adapters](adapters.md), [Realtime adapter](realtime-adapter.md)) |
 | `entrypoint` | none | generic adapter: `module:function`, imported when the first scenario starts, with this file's folder on `sys.path`. Custom adapter: `module:Class`, a subclass of `AgentInterface`, imported the same way ([Adapters](adapters.md#writing-your-own-adapter)) |
 | `options` | `{}` | free-form settings for a custom adapter, passed unchanged as `config.agent.options`; the built-in adapters ignore them. Put the NAME of a key variable here, never a secret value |
 | `system_prompt` | none | a file path (never inline text), relative to this file's folder; the judge's rubric. It always wins over a prompt the agent exposes; a missing file is a config error |
@@ -156,6 +156,7 @@ Every other key has a default. A block written with no body (for example `judge:
 | `livekit` | none | required when `adapter: livekit`, ignored otherwise ([Adapters](adapters.md#livekit)). Its `turn_timeout_s` (default null) is how many seconds the agent has to finish one turn, in text and voice mode. null = `voice_config.timeout_s` in voice mode, else 30 |
 | `pipecat` | none | required when `adapter: pipecat`, ignored otherwise ([Adapters](adapters.md#pipecat)). Its `turn_timeout_s` (default null) works like LiveKit's, in both modes, text and voice |
 | `http` | none | required when `adapter: http`, ignored otherwise: `url` (required), `start_url`, `close_url`, `headers`, `api_key_env`, `turn_timeout_s`, `send_audio` (default false: in voice mode, also send the caller's audio as `user_audio`) ([Adapters](adapters.md#http-adapter)) |
+| `realtime` | none | required when `adapter: realtime`, ignored otherwise: `url` (required, `ws://` or `wss://`), `model` (added as `?model=` when the URL has none), `voice`, `api_key_env` (sent as `Authorization: Bearer <value>`), `turn_timeout_s` (default: `voice_config.timeout_s`, else 30), `sample_rate` (8000 to 48000, default 24000), `turn_detection` (`server_vad` default, or `manual`), `chunk_ms` (10 to 1000, default 20), `realtime_pacing` (default true), `trailing_silence_ms` (default 800), `handshake_timeout_s` (default 10), `send_instructions` (default true), `tools` (Realtime function definitions, each with a `name`), `tool_outputs` (tool name to result), `max_tool_rounds` (default 5, at least 1) ([Realtime adapter](realtime-adapter.md)) |
 
 ### judge
 
@@ -182,11 +183,14 @@ Optional; its presence turns voice mode on ([Voice testing](voice-testing.md)). 
 
 | key | default | meaning |
 |---|---|---|
-| `tts.provider`, `stt.provider` | `local_hf` | `local_hf`, `local_light` (the light local voice, [Voice testing](voice-testing.md#light-local-voice-no-pytorch-weak-laptops)), `openai_compatible`, `impulse_hosted`, or `litellm`; anything else is a config error |
+| `tts.provider`, `stt.provider` | `local_hf` | `local_hf`, `local_light` (the light local voice, [Voice testing](voice-testing.md#light-local-voice-no-pytorch-weak-laptops)), `openai_compatible`, `impulse_hosted`, `litellm`, or `huggingface` ([Hugging Face](hugging-face.md)); anything else is a config error |
+| `tts.route`, `stt.route` | `auto` | `huggingface` only: `auto`, `providers` (Inference Providers), `endpoint` (a dedicated Inference Endpoint) or `local` (transformers pipelines, extra `hf-local`). `auto` picks a provider that serves the model for the task, then `endpoint_url` when set, then local when `hf-local` is installed, else a config error naming the route to set up |
+| `tts.hf_provider`, `stt.hf_provider` | `auto` | `huggingface` with the `providers` route: the Inference Provider to use; `auto` = the first provider the Hub lists as serving the model for the task |
+| `tts.endpoint_url`, `stt.endpoint_url` | null | `huggingface`: a dedicated Inference Endpoint URL (`http://` or `https://`); required for `route: endpoint`, where `model` may be left out. The token is `HF_TOKEN` (environment, `[keys]` in `.impulse/config.toml`, or `hf auth login`) |
 | `tts.model`, `stt.model` | none | the model ids; `YOUR_TTS_MODEL` / `YOUR_STT_MODEL` count as unset. Required for `litellm`: a LiteLLM model string such as `deepgram/nova-3` for STT. For `local_light`, `tts.model` is a folder holding `kokoro-v1.0.onnx` and `voices-v1.0.bin` (relative to this file's folder), or null to download them on first use; `stt.model` null means faster-whisper `small` |
 | `tts.models_by_language` | `{}` | a TTS model per scenario language (`local_hf`, `openai_compatible`) |
 | `tts.voice` | null | the voice name, for providers that take one |
-| `tts.device`, `stt.device` | `auto` | `local_hf`; `stt.device` also for `local_light` (`auto` = `cpu`) |
+| `tts.device`, `stt.device` | `auto` | `local_hf` and the local route of `huggingface`; `stt.device` also for `local_light` (`auto` = `cpu`) |
 | `stt.compute_type` | `auto` | `local_hf` and `local_light` (`auto` = `int8` for `local_light`), passed to faster-whisper |
 | `tts.base_url`, `stt.base_url` | null | required for `openai_compatible` and `impulse_hosted`; optional for `litellm` (passed as `api_base`) |
 | `tts.api_key_env`, `stt.api_key_env` | null | the NAME of the variable holding the key, sent as `Authorization: Bearer <value>`. For `litellm` it is passed as `api_key`; without it, the key is the one LiteLLM's convention names for the model, such as `DEEPGRAM_API_KEY` |
@@ -263,6 +267,34 @@ voice_config:
 ### scenarios
 
 The list of scenarios: [Writing scenarios](writing-scenarios.md).
+
+Keys set by `impulse dataset to-scenarios` (all optional): `source` (`generated` or `production`), `dataset`, `call_id`, `failure_note`, `failure_turn`, `cluster`, and `replay` (a list of `{speaker: caller|agent, text}`; present means replay mode). These names are validated: a scenario that uses one of them for something else is a config error.
+
+### datasets
+
+Production datasets that feed `impulse run` ([Production datasets](production-datasets.md)). A list; each entry:
+
+| key | default | meaning |
+|---|---|---|
+| `name` | required | dataset name (letters, digits, `.`, `_`, `-`; unique, case-insensitive) |
+| `path` | required | file or folder, relative to the config file's folder |
+| `format` | `auto` | `auto`, `jsonl`, `csv`, `livekit`, `pipecat` |
+| `use` | `failed_only` | `failed_only` or `all` |
+| `mode` | `resimulate` | `resimulate`, `replay`, or `both` |
+| `redact` | `true` | `false` stores raw text: warned about and recorded in reports |
+| `language` | none | language code for calls without one |
+| `domain` | `general` | domain of the scenarios |
+| `assertions` | `[]` | assertion IDs for every scenario of the dataset |
+| `sample` | none | at most this many calls (`impulse run --sample` overrides) |
+| `scenarios_file` | `scenarios/production/<name>.resimulate.yaml` if it exists | reviewed re-simulate scenarios |
+
+### scenario_packs
+
+Built-in packs ([Scenario packs](scenario-packs.md)): a list of pack names, or mappings with `name`, optional `language` and `variant`. `code-switching` needs `variant: spanglish` or `variant: hinglish`. `barge-in` is planned and is a config error today.
+
+### pytest plugin options
+
+The Impulse pytest plugin reads pytest ini options, not `config.yaml`: `impulse_config`, `impulse_fail_on`, `impulse_scenarios` and `impulse_inconclusive` ([CI and pytest](ci-and-pytest.md#pytest-plugin)).
 
 ### .impulse/config.toml
 
@@ -341,6 +373,7 @@ Which variable a role's key comes from:
   - `OPENAI_API_KEY` for `text-completion-openai/...` and `aiohttp_openai/...`;
   - `ANTHROPIC_API_KEY` for `anthropic_text/...`, `AZURE_API_KEY` for `azure_text/...`;
   - `COHERE_API_KEY` for `cohere_chat/...`, `WATSONX_API_KEY` for `watsonx_text/...`.
+- **Hugging Face:** a `huggingface/...` model string reads `HF_TOKEN` (environment, then `[keys]` in `.impulse/config.toml`), falling back to `HUGGINGFACE_API_KEY` ([Hugging Face](hugging-face.md)).
 - **Providers with a variable of their own:** `LLAMA_API_KEY` for `meta_llama/...`, `LAMBDA_API_KEY` for `lambda_ai/...`, `SNOWFLAKE_JWT` for `snowflake/...`.
 - **OpenAI-compatible providers from LiteLLM's built-in list** use the variable that list names. For example `NANOGPT_API_KEY` for `nano-gpt/...`, `VENICE_AI_API_KEY` for `veniceai/...`, and `SCW_SECRET_KEY` for `scaleway/...`.
 - **A provider LiteLLM's mapping does not list** (for example `azure_ai/`, `sambanova/`, `watsonx/`, `databricks/`, `hosted_vllm/`) needs `<PROVIDER>_API_KEY`, such as `AZURE_AI_API_KEY` or `SAMBANOVA_API_KEY`. Any character other than letters, digits and `_` is written as `_`.
