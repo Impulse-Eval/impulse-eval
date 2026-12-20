@@ -87,6 +87,24 @@ def _finish(app):
     app.state.runs.shutdown(wait=True)
 
 
+def _stored_job(path, timeout=10.0):
+    """The job file once its finished version is on disk. The worker marks a job finished in memory
+    (what GET /runs/{id} shows) just before it rewrites the file with an atomic os.replace; on
+    Windows, opening the file during that replace raises PermissionError. Retry until the file
+    holds the finished job."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            text = path.read_text(encoding="utf-8")
+            if json.loads(text).get("finished_at"):
+                return text
+        except (PermissionError, FileNotFoundError, ValueError):
+            pass
+        if time.monotonic() > deadline:
+            raise AssertionError(f"{path.name} was not written with the finished job")
+        time.sleep(0.02)
+
+
 # ---------------------------------------------------------------------------------------------
 # Health, auth, OpenAPI
 # ---------------------------------------------------------------------------------------------
@@ -291,7 +309,7 @@ def test_log_tail_redacts_keys_and_token(project, monkeypatch):
     text = json.dumps(job)
     assert "sk-test-secret-value-123456" not in text and TOKEN not in text
     assert "[REDACTED]" in text
-    stored = (project / ".impulse" / "server" / "jobs" / f"{job['id']}.json").read_text(encoding="utf-8")
+    stored = _stored_job(project / ".impulse" / "server" / "jobs" / f"{job['id']}.json")
     assert TOKEN not in stored and "sk-test-secret-value-123456" not in stored
     _finish(app)
 
