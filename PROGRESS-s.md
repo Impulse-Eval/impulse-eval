@@ -35,9 +35,12 @@ commit 6f2b361), following README.md "60-second quickstart" and "Your first real
 
 Nothing in code or example files broke; the fixes are README text (changes/s.md, README section).
 
+- Independent review pass (subagent, read-only): 14 findings; fixed (commit 5c88611): false FAIL for keys
+  that still work, dataset rows crash-proof and path-shortened, 3.13 counted as tested, realtime fix line,
+  five example-agent parsing / loop bugs (with tests), docs wording; docs/cli.md text moved to changes/s.md.
+
 ## Next
-- Independent review pass of the diff; full suites 3.11 / 3.12 / 3.14 (memory permitting); dry runs in the
-  3.11 / 3.14 venvs; delete extra venvs and the scratch clone.
+- Full suites 3.11 / 3.12 / 3.14 (memory permitting); dry runs in the 3.11 / 3.14 venvs; delete extra venvs.
 
 ## Last commit
 - see `git log` (Track S).
