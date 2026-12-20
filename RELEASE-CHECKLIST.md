@@ -99,3 +99,12 @@ Then, in a new virtual environment: `pip install impulse-evals==<version>`, `imp
 ## Verified
 
 On 2026-12-20 (Track S, Windows 11, Python 3.12, build 1.6.1, hatchling 1.33.0 and twine 7.0.0 in the project's own virtual environment): `python -m build` built the sdist and the wheel with no warning, and `python -m twine check --strict` passed both. Nothing was uploaded.
+
+Final checks on the `integration` branch, 2026-12-20 (Windows 11):
+
+- Full test suite: 5191 passed, 23 skipped on Python 3.11.16, 3.12.14 and 3.14.7 each (3.13 is covered by CI only).
+- `impulse run examples/config.yaml --dry-run` (6 scenarios) and `impulse run examples/quickstart/config.yaml --dry-run` (2 scenarios) exit 0 on all three versions.
+- `python -m build` then `python -m twine check --strict`: both files `PASSED`; the sdist (305 files) holds no planning file, `changes/`, this checklist, virtual environment or `.github`.
+- Secret scan: `gitleaks` is not installed on the build machine, so `detect-secrets` 1.5.0 scanned every tracked file. All findings were checked by hand: deliberate fake keys in tests (redaction tests), environment variable names, placeholders such as `your-key`, and SHA-256 checksums of public model files. No real secret. Run `gitleaks detect --source . --no-git` yourself before the upload if you use it.
+- Links: every relative link and anchor in README.md, ROADMAP.md, docs/ and the root Markdown files resolves, and every external URL added in this release answers HTTP 200 (API endpoint URLs inside code spans are not links).
+- Not run: an upload of any kind, the GitHub Action on GitHub's runners, and any run with a real model.
