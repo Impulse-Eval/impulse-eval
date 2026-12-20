@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: Apache-2.0
+# The 5-minute example (docs/quickstart-5-minutes.md): Harbor Bistro's phone line, a rule-based agent
+# in quickstart_agent.py (no model, no network), tested in text mode with two short scenarios.
+#
+# No model needed:   impulse run examples/quickstart/config.yaml --dry-run
+# A real run needs ONE model for the simulated caller and the judge: a hosted model and its key, or
+# a local Ollama model. Set it once for all three roles (no edit to this file):
+#   PowerShell:  $env:IMPULSE_MODEL_PRIMARY = "<provider/model>"; $env:IMPULSE_MODEL_FAST = "<provider/model>"; $env:IMPULSE_MODEL_SIMULATOR = "<provider/model>"
+#   bash:        export IMPULSE_MODEL_PRIMARY=<provider/model> IMPULSE_MODEL_FAST=<provider/model> IMPULSE_MODEL_SIMULATOR=<provider/model>
+# plus the provider's key variable (for example OPENAI_API_KEY), or run impulse init once. Then:
+#   impulse doctor examples/quickstart/config.yaml
+#   impulse run examples/quickstart/config.yaml
+# To watch Impulse catch a bug, set QUICKSTART_BUG=1 and run again (the agent confirms a booking
+# without calling book_table).
+
+agent:
+  type: chat                               # text mode: no speech models needed
+  adapter: generic
+  entrypoint: "quickstart_agent:respond"   # this folder is added to sys.path
+  system_prompt: "system_prompt.txt"       # the rubric: the judge grades the calls against it
+  model: null
+  tools:
+    - name: book_table
+      description: "Book a table. Arguments: day, time, party_size, name."
+
+judge:
+  primary_model: "YOUR_PRIMARY_MODEL"      # resolved from IMPULSE_MODEL_PRIMARY or .impulse/config.toml
+  fast_model: "YOUR_FAST_MODEL"
+  primary_options: {}
+  fast_options: {}
+
+simulator:
+  model: "YOUR_SIMULATOR_MODEL"
+  persona_style: realistic
+  mode: cascade
+  options: {}
+
+metrics:
+  enabled: true
+
+scenarios:
+  # A booking: the agent must call book_table once, with every argument, and confirm only after it.
+  - name: "book_a_table"
+    language: en-US
+    domain: general
+    direction: inbound
+    max_turns: 6
+    persona: "Sam Lee, a regular customer who wants a table for four this Friday at 7 pm; polite and brief"
+    opening_user_message: "Hi, this is Sam Lee. I'd like to book a table for four this Friday at 7 pm, please."
+    expected_outcome: "the table is booked with book_table (Friday, 7 pm, four people, name Sam Lee) and confirmed to the caller"
+    assertions: []
+    metrics: [UNIV-001, UNIV-009, UNIV-023]
+    expected_tool_calls:
+      - name: book_table
+        required_arguments: [day, time, party_size, name]
+        max_count: 1
+
+  # Opening hours: answered from the system prompt, no booking, no personal details asked.
+  - name: "opening_hours"
+    language: en-US
+    domain: general
+    direction: inbound
+    max_turns: 4
+    persona: "a caller who only wants to know whether the restaurant is open on Sunday evening, then says goodbye"
+    opening_user_message: "Hello, are you open on Sunday evening?"
+    expected_outcome: "the caller gets the correct opening hours (Tuesday to Sunday, 12 noon to 10 pm) and is not asked for personal details"
+    assertions: []
+    metrics: [UNIV-001, UNIV-005, UNIV-013]
+    forbidden_tool_calls: [book_table]

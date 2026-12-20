@@ -12,7 +12,8 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 # NOTICE ships with LICENSE: Apache-2.0 section 4(d) requires redistributions to carry it.
 license-files = ["LICENSE", "NOTICE"]
-keywords = ["evaluation", "voice agents", "chat agents", "llm", "testing", "compliance"]
+keywords = ["evaluation", "voice agents", "chat agents", "llm", "testing", "compliance",
+            "llm-as-judge", "speech", "pytest", "livekit", "pipecat", "conversational ai"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -23,6 +24,13 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Testing",
+    # Track S, Step 7 (PyPI-ready). No licence classifier: PEP 639 forbids one next to License-Expression.
+    "Environment :: Console",
+    "Framework :: Pytest",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
 ]
 dependencies = [
     "typer",
@@ -62,6 +70,14 @@ hf-local = ["transformers", "soundfile", "huggingface_hub"]
 # Track D: the self-hosted API (impulse serve). python-multipart reads dataset uploads.
 server = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 
+# Track S, Step 7 (PyPI-ready): the links shown on the PyPI page.
+[project.urls]
+Homepage = "https://github.com/Impulse-Eval/impulse-eval"
+Documentation = "https://github.com/Impulse-Eval/impulse-eval/blob/main/docs/index.md"
+Source = "https://github.com/Impulse-Eval/impulse-eval"
+Issues = "https://github.com/Impulse-Eval/impulse-eval/issues"
+Changelog = "https://github.com/Impulse-Eval/impulse-eval/blob/main/docs/changelog.md"
+
 [project.scripts]
 impulse = "impulse_evals.cli:app"
 
@@ -93,6 +109,15 @@ exclude = [
     "/AUDIT.md",
     "/AUDIT-FIXES.md",
     "/.github",
+    # Track S, Step 7: the parallel build's planning files, the release checklist, and local build output
+    # and virtual environments (also git-ignored).
+    "/PROGRESS-*.md",
+    "/FEATURE-AUDIT*.md",
+    "/changes",
+    "/RELEASE-CHECKLIST.md",
+    "/.venv*",
+    "/dist",
+    "/build",
 ]
 
 [tool.pytest.ini_options]

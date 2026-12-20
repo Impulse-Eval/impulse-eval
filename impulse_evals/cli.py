@@ -1242,7 +1242,8 @@ def _livekit_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_Row]:
         for label, name in (("LiveKit API key", livekit.api_key_env), ("LiveKit API secret", livekit.api_secret_env)):
             # The adapter's lookup (SPEC.md section 8.1): the environment variable, then config.toml [keys].
             rows.append(_key_row(label, name, toml))
-    rows.append(_Row("INFO", "livekit connection", "not checked by impulse doctor"))
+    # Track S: the "livekit server" row (doctor_checks.livekit_server_rows) checks the server; a room is not joined.
+    rows.append(_Row("INFO", "livekit connection", "the agent joining a room is not checked by impulse doctor"))
     return rows
 
 
@@ -1501,7 +1502,10 @@ def doctor_command(
     ] = None,
 ) -> None:
     """Check Python, the config, model reachability, the agent connection, and voice providers."""
+    from impulse_evals import doctor_checks   # Track S, Step 7: setup checks and fix lines
+
     rows: list[_Row] = [_python_row()]
+    rows.extend(_Row(*row) for row in doctor_checks.python_rows())
     toml, toml_row = _toml_row()
     rows.append(toml_row)
 
@@ -1537,14 +1541,29 @@ def doctor_command(
         from impulse_evals.hf.doctor import hf_doctor_rows   # Track B, Steps 13-14
 
         rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in hf_doctor_rows(cfg, toml))
+        # Track S, Step 7: LiveKit server, realtime extra, key shapes, audio tools, dataset files.
+        passed = [row.check for row in rows if row.status == "PASS"]
+        rows.extend(_Row(*row) for row in asyncio.run(doctor_checks.setup_rows(cfg, toml, _redact, passed)))
 
     _echo("impulse doctor")
     _print_rows(rows)
     failed = sum(1 for row in rows if row.status == "FAIL")
+    fixes = doctor_checks.fix_lines(((row.status, row.check, row.detail) for row in rows), redact=_redact)
     if failed:
         _echo(f"{failed} check(s) failed. Fix every FAIL row, then run impulse doctor again.")
+        _print_fixes("How to fix:", fixes)
         raise typer.Exit(2)
     _echo("All checks passed.")
+    _print_fixes("Suggestions:", fixes)
+
+
+def _print_fixes(title: str, lines: list[str]) -> None:
+    """Track S, Step 7: the plain-language fix of each row, after the summary line (the table rows above
+    stay one line each, as scripts and tests read them)."""
+    if lines:
+        _echo(title)
+        for line in lines:
+            _echo(f"  {line}")
 
 
 # ------------------------------------------------------------------------------------------------
