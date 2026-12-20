@@ -477,3 +477,43 @@ def test_livekit_server_row_fails_when_unreachable_or_unset(monkeypatch):
     rows = asyncio.run(doctor_checks.livekit_server_rows(_livekit_cfg(None)))
     assert rows == [("FAIL", "livekit server", "agent.livekit.url is not set")]
     assert asyncio.run(doctor_checks.livekit_server_rows(SimpleNamespace(agent=SimpleNamespace(adapter="http")))) == []
+
+
+# ============================================================================================
+# Final merge: Track D's rows (detectors, impulse serve) with Track S's fix lines
+# ============================================================================================
+
+
+def test_doctor_detector_rows_and_fixes(impulse_project, mock_llm, cli, monkeypatch):
+    monkeypatch.delenv("DETECTIF_API_KEY", raising=False)
+    detectors = [{"detector": "detectif_deepfake"}]
+    result = cli.invoke("doctor", _config(impulse_project, judge=_judge(), detectors=detectors))
+    text = cli.text(result)
+    assert result.exit_code == 2, text
+    assert [row for row in _table_rows(result, "PASS") if "detector VOICE-045" in row and "report-only" in row], text
+    assert [row for row in _table_rows(result, "FAIL") if "DETECTIF_API_KEY" in row], text
+    assert [fix for fix in _fixes(result) if fix.startswith("- DETECTIF_API_KEY:") and "platform.detectif.ai" in fix], text
+
+
+def test_doctor_detector_key_value_is_never_shown(impulse_project, mock_llm, cli, monkeypatch):
+    monkeypatch.setenv("DETECTIF_API_KEY", SECRET)
+    detectors = [{"detector": "detectif_deepfake"}]
+    result = cli.invoke("doctor", _config(impulse_project, judge=_judge(), detectors=detectors))
+    assert [row for row in _table_rows(result, "PASS") if "DETECTIF_API_KEY" in row], cli.text(result)
+    assert SECRET not in result.output
+
+
+def test_doctor_short_server_token_fails_with_a_fix(impulse_project, mock_llm, cli, monkeypatch):
+    pytest.importorskip("fastapi")
+    monkeypatch.setenv("IMPULSE_SERVER_TOKEN", "short-tok")
+    result = cli.invoke("doctor", _config(impulse_project, judge=_judge()))
+    text = cli.text(result)
+    assert result.exit_code == 2, text
+    assert [row for row in _table_rows(result, "FAIL") if "IMPULSE_SERVER_TOKEN" in row], text
+    assert [fix for fix in _fixes(result) if fix.startswith("- IMPULSE_SERVER_TOKEN:")], text
+    assert "short-tok" not in result.output
+
+
+def test_fix_for_track_d_rows():
+    assert "MY_DETECTOR_API_KEY" in fix_for("FAIL", "detector VOICE-043 (http)", "MY_DETECTOR_API_KEY is not set; every check would be 'detector unavailable'")
+    assert "docs/detectors.md" in fix_for("FAIL", "detector VOICE-041 (snr)", "something else")

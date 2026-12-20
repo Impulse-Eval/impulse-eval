@@ -1544,6 +1544,17 @@ def doctor_command(
         # Track S, Step 7: LiveKit server, realtime extra, key shapes, audio tools, dataset files.
         passed = [row.check for row in rows if row.status == "PASS"]
         rows.extend(_Row(*row) for row in asyncio.run(doctor_checks.setup_rows(cfg, toml, _redact, passed)))
+        # Track D (final merge): enabled detectors and their keys; no network call.
+        from impulse_evals.detectors.checks import detector_doctor_rows
+
+        rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in detector_doctor_rows(cfg))
+    # Track D (final merge): impulse serve, only when the server extra is installed or its token is set,
+    # so a folder that never uses the server gets no extra row.
+    from impulse_evals.server.checks import server_doctor_rows
+
+    server_rows = server_doctor_rows()
+    if any(status != "INFO" for status, _, _ in server_rows) or os.environ.get("IMPULSE_SERVER_TOKEN", "").strip():
+        rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in server_rows)
 
     _echo("impulse doctor")
     _print_rows(rows)

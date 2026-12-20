@@ -544,6 +544,20 @@ def fix_for(status: str, check: str, detail: str) -> Optional[str]:
         return "fix the file so at least one call is valid (format: docs/production-datasets.md), or check datasets[].format"
     if check.startswith("hf ") or check.startswith("HF ") or "hugging" in check.lower():
         return "follow the hint on this row; docs/hugging-face.md explains each Hugging Face check"
+    # Final merge: the rows of Track D (impulse serve, detectors; docs/api-server.md, docs/detectors.md).
+    if check == "DETECTIF_API_KEY":
+        return "create a key at platform.detectif.ai (API keys), then " + _SET_KEY.format(name="DETECTIF_API_KEY")
+    if check.startswith("detector "):
+        match = _KEY_NOT_SET_RE.search(detail)
+        if match:
+            return _SET_KEY.format(name=match.group(1))
+        return "fix the detectors: entry named on this row (docs/detectors.md lists every key)"
+    if check == "IMPULSE_SERVER_TOKEN":
+        return (
+            "set IMPULSE_SERVER_TOKEN to a long random value (PowerShell: "
+            "$env:IMPULSE_SERVER_TOKEN = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'); "
+            "bash: export IMPULSE_SERVER_TOKEN=\"$(openssl rand -hex 32)\")"
+        )
     return _FALLBACK
 
 
