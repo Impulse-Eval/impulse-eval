@@ -620,7 +620,8 @@ def test_no_model_names_outside_marked_lines():
     hits = []
     for path in _all_markdown():
         for number, line in enumerate(_read(path).splitlines(), start=1):
-            lowered = line.lower()
+            # "claude-code" is the agent ID of the `skills` command line (docs/skill.md), not a model name.
+            lowered = line.lower().replace("claude-code", "")
             if any(pattern in lowered for pattern in MODEL_PATTERNS) and MODEL_MARKER not in line:
                 hits.append(f"{_rel(path)}:{number}: {line.strip()}")
     assert not hits, "model names without '# example, check the current name':\n" + "\n".join(hits)
