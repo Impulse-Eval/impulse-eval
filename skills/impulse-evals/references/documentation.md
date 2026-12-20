@@ -8,29 +8,37 @@ Every page of the Impulse Evals 0.1.0 documentation in one file: the README, all
 1. [Overview](#overview)
 2. [Documentation home](#documentation-home)
 3. [Getting started](#getting-started)
-4. [Run Impulse for free](#run-impulse-for-free)
-5. [Concepts](#concepts)
-6. [Configuration](#configuration)
-7. [Writing scenarios](#writing-scenarios)
-8. [Adapters](#adapters)
-9. [Voice testing](#voice-testing)
-10. [Metrics](#metrics)
-11. [Compliance packs](#compliance-packs)
-12. [Reading the report](#reading-the-report)
-13. [CLI reference](#cli-reference)
-14. [CI integration](#ci-integration)
-15. [Calibration](#calibration)
-16. [Cookbook](#cookbook)
-17. [Troubleshooting](#troubleshooting)
-18. [FAQ](#faq)
-19. [Known limitations](#known-limitations)
-20. [Privacy and security](#privacy-and-security)
-21. [Architecture](#architecture)
-22. [Contributing](#contributing)
-23. [Verified setups](#verified-setups)
-24. [Changelog](#changelog)
-25. [Roadmap](#roadmap)
-26. [Claude skill](#claude-skill)
+4. [The 5-minute example](#the-5-minute-example)
+5. [Run Impulse for free](#run-impulse-for-free)
+6. [Concepts](#concepts)
+7. [Configuration](#configuration)
+8. [Writing scenarios](#writing-scenarios)
+9. [Production datasets](#production-datasets)
+10. [Scenario packs](#scenario-packs)
+11. [Adapters](#adapters)
+12. [Realtime adapter](#realtime-adapter)
+13. [Voice testing](#voice-testing)
+14. [Hugging Face](#hugging-face)
+15. [Metrics](#metrics)
+16. [Detectors](#detectors)
+17. [Compliance packs](#compliance-packs)
+18. [Reading the report](#reading-the-report)
+19. [CLI reference](#cli-reference)
+20. [CI integration](#ci-integration)
+21. [CI and pytest](#ci-and-pytest)
+22. [API server](#api-server)
+23. [Calibration](#calibration)
+24. [Cookbook](#cookbook)
+25. [Troubleshooting](#troubleshooting)
+26. [FAQ](#faq)
+27. [Known limitations](#known-limitations)
+28. [Privacy and security](#privacy-and-security)
+29. [Architecture](#architecture)
+30. [Contributing](#contributing)
+31. [Verified setups](#verified-setups)
+32. [Changelog](#changelog)
+33. [Roadmap](#roadmap)
+34. [Claude skill](#claude-skill)
 
 ## Overview
 
@@ -40,21 +48,29 @@ Stop testing voice agents with manual phone calls or text-only mocks. Impulse Ev
 
 https://github.com/user-attachments/assets/a7272d6c-41a7-4efa-af84-4b815421a5e6
 
-> [!TIP]
-> Using Claude? Install the Impulse Evals skill ([docs/skill.md](#claude-skill)) and ask it to write your `config.yaml`.
+**New:**
 
-### 60-second quickstart (no API key needed)
+- **Turn real failed calls into tests.** `impulse dataset import prod_calls.jsonl --name prod` redacts personal data on your machine, then `impulse dataset to-scenarios prod` turns each failed call into a test that re-enacts the caller (or replays them word for word). Unlabelled calls? `impulse dataset triage` flags suspected failures and `impulse dataset cluster` names the failure modes. See [Production datasets](#production-datasets).
+- **One command to give Claude Code and Codex the Impulse skill:** `npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex`, then ask your coding agent to set up, run and read Impulse ([Agent skill](#claude-skill)).
 
-Requires Python 3.11 or newer.
+### Quickstart (no API key needed)
+
+Requires Python 3.11 or newer. The install takes a few minutes (LiteLLM and its dependencies); the dry run then takes seconds.
 
 ```bash
 git clone https://github.com/Impulse-Eval/impulse-eval
 cd impulse-eval
+python -m venv .venv                  # Windows: py -m venv .venv
+source .venv/bin/activate             # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e .
 impulse run examples/config.yaml --dry-run
 ```
 
+On Windows, if `python` opens the Microsoft Store, install Python from python.org and use `py`. If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope Process Bypass` first (this terminal only).
+
 **What success looks like:** the command exits with code `0`, prints `6 scenarios, 6 passed, 0 failed`, and writes `.impulse/runs/<run_id>/report.html`. Open it in a browser. The dry run talks to a tiny echo agent with a scripted caller and makes zero LLM calls: it proves the install and config work, and skips the judge.
+
+**Next: [the 5-minute example](#the-5-minute-example).** A small restaurant agent, two scenarios, a real simulated caller and judge: one model (hosted with your key, or Ollama) and about five minutes. It also shows Impulse catching a planted bug.
 
 Only need the package, not the examples?
 
@@ -66,23 +82,26 @@ pip install "git+https://github.com/Impulse-Eval/impulse-eval"
 
 ```bash
 impulse init                          # pick a language and a LiteLLM model per role; writes .impulse/config.toml
-impulse doctor examples/config.yaml   # exits 2 until no row says FAIL
-impulse run examples/config.yaml      # exit 0 = pass, 1 = --fail-on condition met, 2 = config error
+impulse doctor examples/config.yaml   # exits 2 until no row says FAIL; "How to fix:" says what to do
+impulse run examples/config.yaml      # exit 0 = pass, 1 = --fail-on condition met, 2 = config error, 3 = no verdict
 ```
 
-**No paid API key?** [Run Impulse for free](#run-impulse-for-free) with Ollama for the language models and local speech models for voice. Impulse sends no telemetry; your system prompt and transcripts go only to the providers you configure ([Privacy and security](#privacy-and-security)).
+**No paid API key?** [Run Impulse for free](#run-impulse-for-free) with Ollama for the language models and local speech models for voice. Hugging Face models work too (judge, simulator, and the caller's voice), with your own `HF_TOKEN` ([Hugging Face](#hugging-face)). Impulse sends no telemetry; your system prompt and transcripts go only to the providers you configure ([Privacy and security](#privacy-and-security)).
 
 ### Why Impulse Evals?
 
 | | |
 |---|---|
-| **Any stack** | LiveKit and Pipecat (Impulse joins your running agent as a client), HTTP/JSON for an agent in any language, a plain Python function (`generic`), or a `custom` adapter class for Vapi, Retell or an in-house platform. |
+| **Any stack** | LiveKit and Pipecat (Impulse joins your running agent as a client), any OpenAI Realtime-compatible voice agent including the Hugging Face speech-to-speech pipeline ([Realtime adapter](#realtime-adapter)), HTTP/JSON for an agent in any language, a plain Python function (`generic`), or a `custom` adapter class for Vapi, Retell or an in-house platform. |
+| **Production calls as tests** | Import real calls (JSONL, CSV, LiveKit, Pipecat), redact personal data locally, and turn the failures into tests: re-simulated callers or word-for-word replays. Ready-made [scenario packs](#scenario-packs) add spoken numbers, mixed languages and noisy lines. |
 | **Zero-rubric LLM judge** | Grades every conversation against your agent's own `system_prompt.txt` plus a small universal safety floor. No rubric to write, no domain-specific judge code. Every language and accent is reported as its own cohort. |
 | **Tool-call & hallucination checks** | `UNIV-025` checks expected and forbidden tool calls and their arguments, deterministically, in code. `UNIV-019` and `UNIV-023` flag a "you're booked" after a failed or missing booking call, misleading claims, and credential requests. |
 | **Honest agent latency** | Latency is measured on your agent only, never on Impulse's own TTS or STT time. |
 | **Playable audio reports** | One self-contained `report.html` per run: the full call audio, a player per turn, slow replies as red spikes on the timeline, and a "Hear turn N" link on every failed check. |
 | **Built-in compliance packs** | For India: DPDP (Digital Personal Data Protection Act), RBI KYC (Reserve Bank of India Know Your Customer rules) and TRAI DLT (the Telecom Regulatory Authority of India's Distributed Ledger Technology registration of commercial calls). An opt-in HIPAA pack covers US healthcare. Technical signals, not legal certification. |
-| **CI/CD regression gates** | `--fail-on` exit codes, `impulse compare` to diff two runs and block regressions, and `pytest` helpers (`impulse_check`, `assert_no_critical`). |
+| **CI/CD regression gates** | `--fail-on` exit codes (0 pass, 1 failure, 2 setup error, 3 no verdict), `impulse run --junit-xml` for any CI test tab, `--repeat N --pass-rate 0.8` for flaky agents, `impulse compare` to diff two runs and block regressions, a pytest plugin (`def test_refund(impulse): impulse.check("evals/config.yaml", scenario="refund")`), and a GitHub Action ([CI and pytest](#ci-and-pytest)). |
+| **Run it as a service** | `impulse serve` (extra `server`) gives your platform a small self-hosted API to start runs, fetch reports and upload production calls, redacted locally ([API server](#api-server)). |
+| **Optional audio detectors** | A local noise check, any HTTP detection service, and Detectif's deepfake and "who answered" checks: report-only unless you set a threshold, and voicemail or IVR calls stop counting as agent failures in triage ([Detectors](#detectors)). |
 
 ### Install extras
 
@@ -92,20 +111,22 @@ Requires Python 3.11 or newer (tested on 3.11, 3.12 and 3.14). Python 3.10 is no
 pip install "impulse-evals[livekit,pipecat,local] @ git+https://github.com/Impulse-Eval/impulse-eval"
 ```
 
-The extras are `local`, `light`, `voice`, `livekit`, `pipecat` and `dev`; what each adds is in [Getting started](#optional-extras). Package `impulse-evals`, command `impulse`, import package `impulse_evals` (formerly PULSE).
+The extras are `local`, `light`, `voice`, `livekit`, `pipecat`, `realtime`, `hf-local`, `server` and `dev`; what each adds is in [Getting started](#optional-extras). Package `impulse-evals`, command `impulse`, import package `impulse_evals` (formerly PULSE).
 
 ### Documentation
 
 - [Getting started](#getting-started): install, dry run, first real run, then your own agent
+- [The 5-minute example](#the-5-minute-example): a real run in five minutes, and a planted bug to catch
+- [Production datasets](#production-datasets): import real calls, redact them locally, and turn failures into tests
 - [Configuration](#configuration): `config.yaml`, `.impulse/config.toml`, and where models and keys come from
-- [Adapters](#adapters): generic, LiveKit, Pipecat, HTTP and custom; returning `heard_text` and `tool_calls`
+- [Adapters](#adapters): generic, LiveKit, Pipecat, HTTP, Realtime and custom; returning `heard_text` and `tool_calls`
 - [Run Impulse for free](#run-impulse-for-free): Ollama and local speech models, no API key
 - [Metrics](#metrics): universal, voice and chat metrics, including UNIV-023 and UNIV-025
-- [CI integration](#ci-integration): exit codes, `impulse compare`, GitHub Actions, pytest
+- [CI and pytest](#ci-and-pytest): JUnit XML, exit codes, repeat runs, the pytest plugin and the GitHub Action
 - [Verified setups](#verified-setups): exactly what has been run, with dates and versions
-- [Roadmap](#roadmap): what is planned after 0.1.0
+- [Roadmap](#roadmap): what is planned next
 
-More: [docs home](#documentation-home) · [Concepts](#concepts) · [CLI reference](#cli-reference) · [Writing scenarios](#writing-scenarios) · [Cookbook](#cookbook) (incl. Talk2Neo on LiveKit) · [Compliance packs](#compliance-packs) · [Voice testing](#voice-testing) · [Reading the report](#reading-the-report) · [Calibration](#calibration) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Architecture](#architecture) · [FAQ](#faq) · [Changelog](#changelog)
+More: [docs home](#documentation-home) · [Concepts](#concepts) · [CLI reference](#cli-reference) · [Writing scenarios](#writing-scenarios) · [Scenario packs](#scenario-packs) · [Cookbook](#cookbook) (incl. Talk2Neo on LiveKit) · [Compliance packs](#compliance-packs) · [Voice testing](#voice-testing) · [Realtime adapter](#realtime-adapter) · [Hugging Face](#hugging-face) · [Detectors](#detectors) · [Reading the report](#reading-the-report) · [CI integration](#ci-integration) · [API server](#api-server) · [Calibration](#calibration) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Architecture](#architecture) · [Agent skill](#claude-skill) · [FAQ](#faq) · [Changelog](#changelog)
 
 ### Status
 
@@ -113,7 +134,8 @@ Version `0.1.0`, the first public release (alpha). Dates and versions are in [Ve
 
 - **Verified:** real runs with hosted Gemini models against a LiveKit agent and a Pipecat `-t eval` bot, in text and voice; the HTTP adapter; the light local voice; the dry run and the test suite.
 - **Experimental:** noise simulation. Its mixer, config and report are verified offline, not yet against a live agent.
-- **Not verified:** the free path with Ollama models, `local_hf` speech, LiveKit Cloud, and any other model or provider.
+- **New in this release, covered by offline tests only:** production datasets, the Realtime adapter, Hugging Face models and voice, `impulse serve`, the detectors (Detectif included), the pytest plugin and the GitHub Action (not yet run on GitHub's runners).
+- **Not verified:** the free path with Ollama models, `local_hf` speech, LiveKit Cloud, the 5-minute example with a real model, and any other model or provider.
 
 ### Contributing
 
@@ -141,29 +163,37 @@ These pages show how to install Impulse Evals (formerly PULSE), point it at your
 ### Contents
 
 1. [Getting started](#getting-started)
-2. [Run Impulse for free](#run-impulse-for-free)
-3. [Concepts](#concepts)
-4. [Configuration](#configuration)
-5. [Writing scenarios](#writing-scenarios)
-6. [Adapters](#adapters)
-7. [Voice testing](#voice-testing)
-8. [Metrics](#metrics)
-9. [Compliance packs](#compliance-packs)
-10. [Reading the report](#reading-the-report)
-11. [CLI reference](#cli-reference)
-12. [CI integration](#ci-integration)
-13. [Calibration](#calibration)
-14. [Cookbook](#cookbook)
-15. [Troubleshooting](#troubleshooting)
-16. [FAQ](#faq)
-17. [Known limitations](#known-limitations)
-18. [Privacy and security](#privacy-and-security)
-19. [Architecture](#architecture)
-20. [Contributing](#contributing)
-21. [Verified setups](#verified-setups)
-22. [Changelog](#changelog)
-23. [Roadmap](#roadmap)
-24. [Claude skill](#claude-skill): let Claude set up, run and read Impulse for you.
+2. [The 5-minute example](#the-5-minute-example): a complete run (simulated caller and judge) against a small example agent, plus a planted bug to catch.
+3. [Run Impulse for free](#run-impulse-for-free)
+4. [Concepts](#concepts)
+5. [Configuration](#configuration)
+6. [Writing scenarios](#writing-scenarios)
+7. [Production datasets](#production-datasets): import real calls, redact them locally, and turn failures into tests (re-simulate or replay), with auto-triage and failure clusters.
+8. [Scenario packs](#scenario-packs): ready-made scenarios for spoken numbers, code-switching, noisy callers, deepfake callers and machine-answered outbound calls.
+9. [Adapters](#adapters)
+10. [Realtime adapter](#realtime-adapter): OpenAI Realtime protocol agents, including Hugging Face speech-to-speech.
+11. [Voice testing](#voice-testing)
+12. [Hugging Face models](#hugging-face): Hugging Face models for every role (judge, simulator, caller voice, transcription).
+13. [Metrics](#metrics)
+14. [Detectors](#detectors): optional audio checks (signal-to-noise, an HTTP template, Detectif deepfake and call answer), report-only unless you set a threshold.
+15. [Compliance packs](#compliance-packs)
+16. [Reading the report](#reading-the-report)
+17. [CLI reference](#cli-reference)
+18. [CI integration](#ci-integration)
+19. [CI and pytest](#ci-and-pytest): JUnit XML, exit codes (0 / 1 / 2 / 3), repeat runs and flaky scenarios, the pytest plugin, and the GitHub Action.
+20. [API server](#api-server): `impulse serve`, a self-hosted API to start runs, read reports and upload production calls.
+21. [Calibration](#calibration)
+22. [Cookbook](#cookbook)
+23. [Troubleshooting](#troubleshooting)
+24. [FAQ](#faq)
+25. [Known limitations](#known-limitations)
+26. [Privacy and security](#privacy-and-security)
+27. [Architecture](#architecture)
+28. [Contributing](#contributing)
+29. [Verified setups](#verified-setups)
+30. [Changelog](#changelog)
+31. [Roadmap](#roadmap)
+32. [Agent skill](#claude-skill): let Claude Code, Codex or the Claude apps set up, run and read Impulse for you.
 
 ### Quick version
 
@@ -197,11 +227,13 @@ These pages show how to install Impulse Evals (formerly PULSE), point it at your
   - the Telecom Regulatory Authority of India (TRAI) rules for commercial calls, with their Distributed Ledger Technology (DLT) framework.
 
   An opt-in HIPAA pack covers US healthcare. When `impulse generate` drafts scenarios, it adds the India packs only for languages with the region IN. Every result is a technical signal only, not legal certification.
-- **Connects to your agent** in four ways:
+- **Connects to your agent** in five ways:
   - by calling a Python function (generic adapter);
   - as a client of a running LiveKit agent or Pipecat bot;
   - over JSON HTTP, for an agent in any language (`adapter: http`);
+  - over the OpenAI Realtime protocol, for example the Hugging Face speech-to-speech pipeline (`adapter: realtime`);
   - through your own adapter class (`adapter: custom`).
+- **Turns real calls into tests.** Import production calls, redact personal data on your machine, and turn the failures into scenarios ([Production datasets](#production-datasets)).
 
 You bring the language models as LiteLLM model strings. With Ollama and local speech models, no paid key is ever needed.
 
@@ -209,7 +241,10 @@ You bring the language models as LiteLLM model strings. With Ollama and local sp
 
 | You want to | Read |
 |---|---|
-| Install, make a dry run, and run the example agent | [Getting started](#getting-started) |
+| Install, make a dry run, and run the example agent | [Getting started](#getting-started) and [The 5-minute example](#the-5-minute-example) |
+| Test your agent on real calls that went wrong | [Production datasets](#production-datasets) |
+| Use Hugging Face models, or test a Realtime voice agent | [Hugging Face models](#hugging-face) and [Realtime adapter](#realtime-adapter) |
+| Run Impulse from CI, pytest or your own service | [CI and pytest](#ci-and-pytest) and [API server](#api-server) |
 | Do it all with no API key | [Run Impulse for free](#run-impulse-for-free) |
 | Understand what the report shows, and hear a failed turn | [Reading the report](#reading-the-report) |
 | Learn how scenarios, the simulated caller, the judge and pass logic fit together | [Concepts](#concepts) |
@@ -237,6 +272,7 @@ The commands, flags, keys, defaults, and outputs on these pages were checked aga
   - a custom adapter in a dry run.
 - Real runs on the maintainer's PC: LiveKit and Pipecat test bots with hosted models, in text and voice (2026-10-24 and 2026-10-25). On 2026-10-26: the light local voice round trip, Deepgram speech-to-text through `provider: litellm`, and the HTTP adapter against the example server on localhost.
 - Not verified yet: the free path with Ollama models, `local_hf` speech on real hardware, and LiveKit Cloud. The Pipecat websocket mode is not verified against a live bot either.
+- New in this release and covered by offline tests only: production datasets, scenario packs, the Realtime adapter, Hugging Face models and voice, `impulse serve`, the detectors, the pytest plugin, the GitHub Action, and the 5-minute example with a real model.
 
 [Verified setups](#verified-setups) lists the dates, versions, models and results.
 
@@ -321,11 +357,14 @@ Combine them, e.g. `pip install "impulse-evals[local,pipecat] @ git+https://gith
 | `voice` | sounddevice, pydub (plus audioop-lts on Python 3.13+) | converting agent audio that is not WAV (pydub, with ffmpeg) |
 | `livekit` | livekit, livekit-api, livekit-protocol | the LiveKit adapter |
 | `pipecat` | pipecat-ai 1.12.x (capped below 1.13 until a newer release is tested) | the Pipecat adapter |
-| `dev` | pytest-asyncio, ruff, mypy | working on Impulse itself |
+| `realtime` | websockets 13 or newer | the Realtime adapter (`adapter: realtime`, [Realtime adapter](#realtime-adapter)) |
+| `hf-local` | transformers, soundfile, huggingface_hub | the local route of the Hugging Face voice provider ([Hugging Face models](#hugging-face)); install `torch` yourself |
+| `server` | FastAPI, uvicorn, python-multipart | `impulse serve` ([API server](#api-server)) |
+| `dev` | pytest-asyncio, ruff, mypy, and the `server` packages | working on Impulse itself |
 
 On Windows, if `torch` or `livekit` fail to import with a missing `vcruntime140_1.dll`, install the latest Microsoft Visual C++ Redistributable (x64), then open a new shell ([Troubleshooting](#troubleshooting)).
 
-Success: `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, and `calibrate` (verified).
+Success: `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, `calibrate`, `dataset`, `scenario-pack`, `models` and `serve`.
 
 #### 2. Make a dry run
 
@@ -355,6 +394,8 @@ Dry run: --fail-on is not applied.
 The exit code is 0. "6 passed" here only means the config and the deterministic checks work: the warning (also in the report header) says the judge checks were skipped. Impulse created `.impulse/` in the current directory, with a `.gitignore` that keeps it out of version control.
 
 The six scenarios cover several markets. Four are Indian: Hindi sales, English recruitment and clinic booking, and a Hinglish loan reminder. `support_order_status_us` is in US English, and `cita_clinica_mx` in Mexican Spanish.
+
+Want a real run with a judge in five minutes before setting up your own agent? See [The 5-minute example](#the-5-minute-example).
 
 #### 3. Open the report
 
@@ -462,6 +503,130 @@ Success: the doctor's `agent entrypoint` row says `PASS  imported <your module:f
 - [CLI reference](#cli-reference): every command and flag.
 - [CI integration](#ci-integration): gate merges on the results.
 - [Known limitations](#known-limitations): what to expect before you rely on a result.
+
+---
+
+## The 5-minute example
+
+This page runs a complete Impulse test, simulated caller and judge included, against a small example agent in about five minutes.
+
+### Quick version
+
+- **What it is.** `examples/quickstart/` holds the phone line of Harbor Bistro, a fictional restaurant: an agent written as plain Python rules (no model, no network), its system prompt, and a config with two short text scenarios (a table booking, and an opening-hours question).
+- **What you need.** Python 3.11 or newer, a clone of the repository, and **one language model** for the simulated caller and the judge: either a hosted model and its API key, or [Ollama](https://ollama.com) running locally. The dry run (step 2 below) needs neither.
+- **The commands,** from the root of the clone:
+
+```bash
+python -m venv .venv                       # Windows: py -m venv .venv
+source .venv/bin/activate                  # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e .
+impulse run examples/quickstart/config.yaml --dry-run
+```
+
+Then choose the model (one model for all three roles is fine) and run for real:
+
+```bash
+# bash; a hosted model: a LiteLLM provider/model string, plus that provider's key variable
+export IMPULSE_MODEL_PRIMARY=openai/YOUR_MODEL IMPULSE_MODEL_FAST=openai/YOUR_MODEL IMPULSE_MODEL_SIMULATOR=openai/YOUR_MODEL
+export OPENAI_API_KEY="your-key"
+impulse doctor examples/quickstart/config.yaml
+impulse run examples/quickstart/config.yaml
+```
+
+```powershell
+# PowerShell; the same with Ollama (no key): run "ollama pull YOUR_TAG" first
+$env:IMPULSE_MODEL_PRIMARY = "ollama/YOUR_TAG"; $env:IMPULSE_MODEL_FAST = "ollama/YOUR_TAG"; $env:IMPULSE_MODEL_SIMULATOR = "ollama/YOUR_TAG"
+impulse doctor examples/quickstart/config.yaml
+impulse run examples/quickstart/config.yaml
+```
+
+- **What success looks like.** The dry run prints `2 scenarios, 2 passed, 0 failed` and exits `0`. `impulse doctor` prints `All checks passed.` (sometimes followed by "Suggestions:"); when a row says FAIL, the "How to fix:" lines under the summary say what to do. The real run writes `.impulse/runs/<run_id>/report.html`.
+- **Status: verified offline only.** The dry run, `impulse doctor`, and a full run with the model calls mocked were run on Windows with Python 3.11, 3.12 and 3.14. A run with a real model was **not** made for this release (no key and no Ollama on the build machine); see [What was verified](#what-was-verified).
+
+### Details
+
+#### 1. Install
+
+Use a new virtual environment and install from the root of your clone: `pip install -e .` installs Impulse and the `impulse` command. Nothing else is needed for this example: it is a text-mode test, so no speech models or audio tools.
+
+#### 2. The dry run (no model, no key)
+
+```bash
+impulse run examples/quickstart/config.yaml --dry-run
+```
+
+The dry run plays a scripted caller (the scenario's opening line, then "I'd like to book") and skips the judge, so it makes no model call and costs nothing. It proves that Impulse is installed, the config is valid, and the agent answers. The deterministic tool-call check (UNIV-025) still runs: the booking scenario passes only because the agent really calls `book_table`. Results of a dry run are not verdicts.
+
+#### 3. Choose a model
+
+Impulse needs a model for three roles: the primary judge, the fast judge and the simulated caller. The example's config leaves them as `YOUR_PRIMARY_MODEL`, `YOUR_FAST_MODEL` and `YOUR_SIMULATOR_MODEL`, so you set them without editing the file:
+
+- the environment variables `IMPULSE_MODEL_PRIMARY`, `IMPULSE_MODEL_FAST` and `IMPULSE_MODEL_SIMULATOR` (as in the quick version), or
+- `impulse init`, which asks for them once and saves them in `.impulse/config.toml`, keys included ([Getting started](#4-choose-your-models)).
+
+Model strings are LiteLLM's `provider/model` (for example `openai/...`, `anthropic/...`, `gemini/...`, or `ollama/<tag>` for a model you pulled with Ollama). A hosted model also needs its provider's key variable (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, ...); Ollama needs none.
+
+A small local model is a weak judge: it can pass a bad reply or fail a good one. It is fine for trying Impulse out; use a strong judge before you trust a result ([Calibration](#calibration)).
+
+#### 4. Check the setup
+
+```bash
+impulse doctor examples/quickstart/config.yaml
+```
+
+Each row is PASS, FAIL or INFO, and every FAIL row gets a plain-language fix under "How to fix:" after the summary. For this example the usual ones are:
+
+| Row | What it means | Fix |
+|---|---|---|
+| `primary model ... no model configured` | no model set for a role | set `IMPULSE_MODEL_*` or run `impulse init` |
+| `primary model ... OPENAI_API_KEY is not set` | the model's key is missing | PowerShell `$env:OPENAI_API_KEY = "your-key"`, bash `export OPENAI_API_KEY="your-key"` |
+| `key OPENAI_API_KEY ... wrapped in quotes` | the key was pasted with quotes or a line break | set it again with only the key |
+| `primary model ... not reachable: ... Connection refused` | nothing answers at the model server | start Ollama (`ollama serve`) and pull the model |
+| `python ... needs Python 3.11 or newer` | the virtual environment uses an old Python | create a new one with Python 3.11+ |
+
+`impulse doctor` makes one 5-token call per configured model to check that it answers; nothing else it does costs money.
+
+#### 5. Run for real
+
+```bash
+impulse run examples/quickstart/config.yaml
+```
+
+The simulated caller plays each scenario (at most 6 and 4 caller turns), the agent answers, and the judge grades the conversation against `examples/quickstart/system_prompt.txt`. A run makes about 10 to 25 model calls in all (11 with the short scripted conversation of the test suite), all of them Impulse's own: the agent itself uses no model.
+
+How long it takes depends on the model, not on Impulse: a hosted model answers each call in a second or a few, so the run takes a minute or two; a local model on a laptop CPU can take several seconds to a minute per call, so pick a small one (around 3 billion parameters) to stay within five minutes. These timings are estimates, not measurements (see below).
+
+Exit code `0` means every scenario passed, `1` a failure at or above `--fail-on` (default `high`), `2` a setup problem. Open the report with [Reading the report](#reading-the-report).
+
+#### 6. Watch Impulse catch a bug
+
+The agent has a bug you can switch on: with `QUICKSTART_BUG=1` it confirms the booking without calling `book_table`.
+
+```bash
+QUICKSTART_BUG=1 impulse run examples/quickstart/config.yaml     # PowerShell: $env:QUICKSTART_BUG = "1"; then run
+```
+
+`book_a_table` now fails with "expected tool book_table was never called" (UNIV-025) and the run exits `1`. That check is done in code, not by the judge, so it catches the bug with any model; a dry run shows the failure too (a dry run always exits `0`). Unset the variable afterwards (`unset QUICKSTART_BUG`; PowerShell `Remove-Item Env:QUICKSTART_BUG`).
+
+#### 7. Make it yours
+
+Copy the folder, replace `quickstart_agent.py` with a function that calls your own agent (or switch `agent.adapter` to `http`, `livekit`, `pipecat`, `realtime` or `custom`, see [Adapters](#adapters)), put your agent's real system prompt in `system_prompt.txt`, and write scenarios for the calls that matter to you ([Writing scenarios](#writing-scenarios)).
+
+#### What was verified
+
+On 2026-12-20, on Windows 11 with Python 3.11, 3.12 and 3.14 (each in a new virtual environment, installed from the checkout):
+
+- `impulse run examples/quickstart/config.yaml --dry-run`: `2 scenarios, 2 passed, 0 failed`, exit 0, no model call.
+- `impulse doctor examples/quickstart/config.yaml` with no model set: three FAIL rows with the fix lines above, exit 2.
+- The test suite (`tests/test_quickstart_example.py`) runs `impulse doctor` and a full `impulse run` with every model call mocked (the simulated caller is scripted, the judge answers "pass"): the run passes with one `book_table` call in 11 model calls; with `QUICKSTART_BUG=1` it exits 1 on UNIV-025 while the judge still says "pass".
+- **Not verified:** a run with a real hosted or Ollama model, and the timings above.
+
+### Next steps
+
+- [Getting started](#getting-started): the full path, from install to your own agent.
+- [Run Impulse for free](#run-impulse-for-free): Ollama and local speech models, no API key.
+- [Configuration](#configuration): every key of `config.yaml`.
+- [Troubleshooting](#troubleshooting): when `impulse doctor` or a run fails.
 
 ---
 
@@ -831,7 +996,7 @@ impulse run examples/config.yaml --dry-run
 ```
 
 - **What success looks like.** This dry run of the example agent exits with code 0. It prints one `PASS` line per scenario for all six scenarios (verified). A dry run makes no model call, so its results are not verdicts. A real run needs judge models ([Getting started](#getting-started)).
-- **Pass or fail.** A scenario fails on any failed assertion, any `poor` metric, or an error. `--fail-on` decides which failures make `impulse run` exit 1.
+- **Pass or fail.** A scenario fails on any failed assertion, any `poor` metric, or an error. `--fail-on` decides which failures make `impulse run` exit 1; a scenario with no verdict (an error) makes it exit 3 ([CLI reference](#exit-codes)).
 
 ### Details
 
@@ -1165,7 +1330,7 @@ Every other key has a default. A block written with no body (for example `judge:
 | key | default | meaning |
 |---|---|---|
 | `type` | `voice` | `voice`, `chat`, or `multimodal`; chat metrics skip for `voice` agents |
-| `adapter` | `generic` | `generic`, `livekit`, `pipecat`, `http`, or `custom` ([Adapters](#adapters)) |
+| `adapter` | `generic` | `generic`, `livekit`, `pipecat`, `http`, `realtime`, or `custom` ([Adapters](#adapters), [Realtime adapter](#realtime-adapter)) |
 | `entrypoint` | none | generic adapter: `module:function`, imported when the first scenario starts, with this file's folder on `sys.path`. Custom adapter: `module:Class`, a subclass of `AgentInterface`, imported the same way ([Adapters](#writing-your-own-adapter)) |
 | `options` | `{}` | free-form settings for a custom adapter, passed unchanged as `config.agent.options`; the built-in adapters ignore them. Put the NAME of a key variable here, never a secret value |
 | `system_prompt` | none | a file path (never inline text), relative to this file's folder; the judge's rubric. It always wins over a prompt the agent exposes; a missing file is a config error |
@@ -1174,6 +1339,7 @@ Every other key has a default. A block written with no body (for example `judge:
 | `livekit` | none | required when `adapter: livekit`, ignored otherwise ([Adapters](#livekit)). Its `turn_timeout_s` (default null) is how many seconds the agent has to finish one turn, in text and voice mode. null = `voice_config.timeout_s` in voice mode, else 30 |
 | `pipecat` | none | required when `adapter: pipecat`, ignored otherwise ([Adapters](#pipecat)). Its `turn_timeout_s` (default null) works like LiveKit's, in both modes, text and voice |
 | `http` | none | required when `adapter: http`, ignored otherwise: `url` (required), `start_url`, `close_url`, `headers`, `api_key_env`, `turn_timeout_s`, `send_audio` (default false: in voice mode, also send the caller's audio as `user_audio`) ([Adapters](#http-adapter)) |
+| `realtime` | none | required when `adapter: realtime`, ignored otherwise: `url` (required, `ws://` or `wss://`), `model` (added as `?model=` when the URL has none), `voice`, `api_key_env` (sent as `Authorization: Bearer <value>`), `turn_timeout_s` (default: `voice_config.timeout_s`, else 30), `sample_rate` (8000 to 48000, default 24000), `turn_detection` (`server_vad` default, or `manual`), `chunk_ms` (10 to 1000, default 20), `realtime_pacing` (default true), `trailing_silence_ms` (default 800), `handshake_timeout_s` (default 10), `send_instructions` (default true), `tools` (Realtime function definitions, each with a `name`), `tool_outputs` (tool name to result), `max_tool_rounds` (default 5, at least 1) ([Realtime adapter](#realtime-adapter)) |
 
 #### judge
 
@@ -1200,11 +1366,14 @@ Optional; its presence turns voice mode on ([Voice testing](#voice-testing)). TT
 
 | key | default | meaning |
 |---|---|---|
-| `tts.provider`, `stt.provider` | `local_hf` | `local_hf`, `local_light` (the light local voice, [Voice testing](#light-local-voice-no-pytorch-weak-laptops)), `openai_compatible`, `impulse_hosted`, or `litellm`; anything else is a config error |
+| `tts.provider`, `stt.provider` | `local_hf` | `local_hf`, `local_light` (the light local voice, [Voice testing](#light-local-voice-no-pytorch-weak-laptops)), `openai_compatible`, `impulse_hosted`, `litellm`, or `huggingface` ([Hugging Face](#hugging-face)); anything else is a config error |
+| `tts.route`, `stt.route` | `auto` | `huggingface` only: `auto`, `providers` (Inference Providers), `endpoint` (a dedicated Inference Endpoint) or `local` (transformers pipelines, extra `hf-local`). `auto` picks a provider that serves the model for the task, then `endpoint_url` when set, then local when `hf-local` is installed, else a config error naming the route to set up |
+| `tts.hf_provider`, `stt.hf_provider` | `auto` | `huggingface` with the `providers` route: the Inference Provider to use; `auto` = the first provider the Hub lists as serving the model for the task |
+| `tts.endpoint_url`, `stt.endpoint_url` | null | `huggingface`: a dedicated Inference Endpoint URL (`http://` or `https://`); required for `route: endpoint`, where `model` may be left out. The token is `HF_TOKEN` (environment, `[keys]` in `.impulse/config.toml`, or `hf auth login`) |
 | `tts.model`, `stt.model` | none | the model ids; `YOUR_TTS_MODEL` / `YOUR_STT_MODEL` count as unset. Required for `litellm`: a LiteLLM model string such as `deepgram/nova-3` for STT. For `local_light`, `tts.model` is a folder holding `kokoro-v1.0.onnx` and `voices-v1.0.bin` (relative to this file's folder), or null to download them on first use; `stt.model` null means faster-whisper `small` |
 | `tts.models_by_language` | `{}` | a TTS model per scenario language (`local_hf`, `openai_compatible`) |
 | `tts.voice` | null | the voice name, for providers that take one |
-| `tts.device`, `stt.device` | `auto` | `local_hf`; `stt.device` also for `local_light` (`auto` = `cpu`) |
+| `tts.device`, `stt.device` | `auto` | `local_hf` and the local route of `huggingface`; `stt.device` also for `local_light` (`auto` = `cpu`) |
 | `stt.compute_type` | `auto` | `local_hf` and `local_light` (`auto` = `int8` for `local_light`), passed to faster-whisper |
 | `tts.base_url`, `stt.base_url` | null | required for `openai_compatible` and `impulse_hosted`; optional for `litellm` (passed as `api_base`) |
 | `tts.api_key_env`, `stt.api_key_env` | null | the NAME of the variable holding the key, sent as `Authorization: Bearer <value>`. For `litellm` it is passed as `api_key`; without it, the key is the one LiteLLM's convention names for the model, such as `DEEPGRAM_API_KEY` |
@@ -1281,6 +1450,56 @@ voice_config:
 #### scenarios
 
 The list of scenarios: [Writing scenarios](#writing-scenarios).
+
+Keys set by `impulse dataset to-scenarios` (all optional): `source` (`generated` or `production`), `dataset`, `call_id`, `failure_note`, `failure_turn`, `cluster`, and `replay` (a list of `{speaker: caller|agent, text}`; present means replay mode). These names are validated: a scenario that uses one of them for something else is a config error.
+
+#### datasets
+
+Production datasets that feed `impulse run` ([Production datasets](#production-datasets)). A list; each entry:
+
+| key | default | meaning |
+|---|---|---|
+| `name` | required | dataset name (letters, digits, `.`, `_`, `-`; unique, case-insensitive) |
+| `path` | required | file or folder, relative to the config file's folder |
+| `format` | `auto` | `auto`, `jsonl`, `csv`, `livekit`, `pipecat` |
+| `use` | `failed_only` | `failed_only` or `all` |
+| `mode` | `resimulate` | `resimulate`, `replay`, or `both` |
+| `redact` | `true` | `false` stores raw text: warned about and recorded in reports |
+| `language` | none | language code for calls without one |
+| `domain` | `general` | domain of the scenarios |
+| `assertions` | `[]` | assertion IDs for every scenario of the dataset |
+| `sample` | none | at most this many calls (`impulse run --sample` overrides) |
+| `scenarios_file` | `scenarios/production/<name>.resimulate.yaml` if it exists | reviewed re-simulate scenarios |
+
+#### scenario_packs
+
+Built-in packs ([Scenario packs](#scenario-packs)): a list of pack names, or mappings with `name`, optional `language` and `variant`. `code-switching` needs `variant: spanglish` or `variant: hinglish`. `barge-in` is planned and is a config error today.
+
+#### detectors
+
+Optional audio detectors ([Detectors](#detectors)); none by default. A list; every entry has `detector` and the common keys:
+
+| key | default | meaning |
+|---|---|---|
+| `detector` | required | `snr`, `http`, `detectif_deepfake`, `detectif_call_answer` |
+| `enabled` | `true` | `false` keeps the entry without running it |
+| `name` | none | label in the report |
+| `threshold` | none | none = report-only; a number makes the result count (see the detector). There is no built-in threshold |
+| `audio` | `agent` (snr), `recording` (http), none (Detectif) | what it hears in `impulse run`: `agent`, `caller`, `recording` |
+
+- `http`: `url` (required, http or https, no credentials or key in it), `api_key_env`, `auth_header` (`Authorization`), `file_field` (`file`), `form` (`{}`), `score_field` (`score`), `label_field`, `flag_labels` (`[]`), `fail_when` (`above` or `below`), `timeout_s` (60), `max_retries` (2), `max_concurrent` (2), `idempotency_key` (`true`).
+- `detectif_deepfake` and `detectif_call_answer`: `allow_synthetic_audio` (`false`; required with `audio`), `remote_channel` (0 or 1, stereo recordings), `max_per_minute` (10), `max_concurrent` (3), `max_retries` (3), `base_url`.
+  - Deepfake: `store_audio` (`false`), `min_speech_s` (2, at least 2), `timeout_s` (300), `threshold` 0 to 1.
+  - Call answer: `record` (`false`), `language` (`en` or `hi`), `min_confidence` (0.8, at least 0.8), `timeout_s` (180, at least 120); no `threshold`.
+- Environment: `DETECTIF_API_KEY` (Detectif), and the variable named by an `http` detector's `api_key_env`; all are redacted from every output.
+
+#### impulse serve
+
+`impulse serve` reads no `config.yaml` key of its own. Its bearer token comes from the environment variable `IMPULSE_SERVER_TOKEN` (redacted from every output); its options are command-line flags ([CLI reference](#impulse-serve)).
+
+#### pytest plugin options
+
+The Impulse pytest plugin reads pytest ini options, not `config.yaml`: `impulse_config`, `impulse_fail_on`, `impulse_scenarios` and `impulse_inconclusive` ([CI and pytest](#pytest-plugin)).
 
 #### .impulse/config.toml
 
@@ -1359,6 +1578,7 @@ Which variable a role's key comes from:
   - `OPENAI_API_KEY` for `text-completion-openai/...` and `aiohttp_openai/...`;
   - `ANTHROPIC_API_KEY` for `anthropic_text/...`, `AZURE_API_KEY` for `azure_text/...`;
   - `COHERE_API_KEY` for `cohere_chat/...`, `WATSONX_API_KEY` for `watsonx_text/...`.
+- **Hugging Face:** a `huggingface/...` model string reads `HF_TOKEN` (environment, then `[keys]` in `.impulse/config.toml`), falling back to `HUGGINGFACE_API_KEY` ([Hugging Face](#hugging-face)).
 - **Providers with a variable of their own:** `LLAMA_API_KEY` for `meta_llama/...`, `LAMBDA_API_KEY` for `lambda_ai/...`, `SNOWFLAKE_JWT` for `snowflake/...`.
 - **OpenAI-compatible providers from LiteLLM's built-in list** use the variable that list names. For example `NANOGPT_API_KEY` for `nano-gpt/...`, `VENICE_AI_API_KEY` for `veniceai/...`, and `SCW_SECRET_KEY` for `scaleway/...`.
 - **A provider LiteLLM's mapping does not list** (for example `azure_ai/`, `sambanova/`, `watsonx/`, `databricks/`, `hosted_vllm/`) needs `<PROVIDER>_API_KEY`, such as `AZURE_AI_API_KEY` or `SAMBANOVA_API_KEY`. Any character other than letters, digits and `_` is written as `_`.
@@ -1773,6 +1993,250 @@ It writes `scenarios/regression/<name>_regression.yaml`, a one-item list to past
 
 ---
 
+## Production datasets
+
+Import real calls, especially the ones where your agent failed, and turn them into tests that run next to your generated scenarios.
+
+### Quick version
+
+1. **Export your calls** as Impulse JSONL (one call per line; only `call_id` and `turns` are required):
+
+   ```json
+   {"call_id": "c-102", "outcome": "failed", "failure_note": "agent confirmed the change without calling the tool", "language": "en-US", "turns": [{"speaker": "caller", "text": "I want to change my delivery date"}, {"speaker": "agent", "text": "Sure, done!"}]}
+   ```
+
+2. **Import them.** Personal data is redacted on your machine before anything is stored:
+
+   ```bash
+   impulse dataset import data/prod_calls.jsonl --name prod-dec
+   impulse dataset show prod-dec
+   ```
+
+3. **Turn the failed calls into scenarios** you can review and edit:
+
+   ```bash
+   impulse dataset to-scenarios prod-dec --system-prompt system_prompt.txt
+   ```
+
+   This writes `scenarios/production/prod-dec.resimulate.yaml`.
+
+4. **Run them with your other tests** by adding a `datasets:` block to `config.yaml`, then check the plan first:
+
+   ```bash
+   impulse run config.yaml --dry-run
+   ```
+
+   The dry run prints how many dataset scenarios will run and about how many LLM calls a real run makes, before any money is spent.
+
+What success looks like: `impulse dataset show` lists your calls with failed / passed / unknown counts and a redaction report, and the run report has a "Production-derived tests" section with each test's call ID and failure note.
+
+### Details
+
+#### Commands
+
+| command | what it does |
+|---|---|
+| `impulse dataset import <path> --name <name> [--format auto\|jsonl\|csv\|livekit\|pipecat] [--no-redact]` | validates every record, reports bad lines with line numbers and keeps going, redacts locally, stores `.impulse/datasets/<name>/` |
+| `impulse dataset list` | the imported datasets of this folder |
+| `impulse dataset show <name>` | summary, counts, languages, redaction report, labels, triage suggestions, failure clusters |
+| `impulse dataset to-scenarios <name> [--mode resimulate\|replay\|both] [--only failed\|all] [--out scenarios/production/]` | writes reviewable scenario files (more options below) |
+| `impulse dataset remove <name> [--yes]` | deletes the stored copy; your source file is never touched |
+| `impulse dataset triage <name>` | flags suspected failures among unlabelled calls (see [Auto-triage](#auto-triage)) |
+| `impulse dataset label <name> <call_id> failed\|passed` | your label wins over the imported outcome |
+| `impulse dataset cluster <name>` | groups failed calls into named failure modes (see [Failure clusters](#failure-clusters)) |
+
+Files go to `scenarios/production/` next to the `--config` file (or in the current folder without `--config`), which is where `impulse run` looks for them; `--out` changes that. `to-scenarios` also takes `--per-cluster N` (N representative calls per failure cluster instead of one per call), `--sample N` (at most N calls, the same ones every time), `--system-prompt <file>` or `--config config.yaml` (the rubric and the models), `--language <code>` (for calls without a language), `--offline` (no LLM call; see below) and `--yes` (no question before LLM calls). The primary model comes from `--config`, else from `IMPULSE_MODEL_PRIMARY` or `.impulse/config.toml`, exactly as for `impulse generate`.
+
+Exit codes: 0 success, 1 when an LLM step fails (an answer still invalid after one retry, or the model call raised), 2 for a usage, file or configuration error.
+
+#### Two ways to turn a call into a test
+
+**Re-simulate (default).** For each failed call the primary model extracts the caller's persona, goal, language and speaking style, the turn where things went wrong (`failure_turn`), and the expected correct behaviour, judged only against your agent's system prompt. The result is a normal scenario, in the same schema as generated ones, plus `source: production`, `dataset`, `call_id` and `failure_note`. The simulator then plays this caller live, so the test still works after you change the agent. Fields the model never sets: `name` (`prod_<dataset>_<call_id>`), `language` (the call's), `domain`, `assertions`, `metrics`, tool expectations and the production fields. An invalid answer is retried once; a call that still fails is skipped and reported, never guessed.
+
+`--offline` builds re-simulate scenarios without the extraction call: the persona quotes the recorded caller lines. `impulse run` does the same for a `datasets:` entry that has no reviewed scenarios file, and says so in a run warning.
+
+**Replay.** The caller's recorded turns are sent word for word, in order. Before each later turn Impulse checks that the recorded line still fits what the agent just said: first by comparing the agent's reply with what it said in the original call (no LLM call when they are close), otherwise by asking the fast model. Only a clear "fits" continues. When the agent's reply makes the next recorded turn no longer fit, the test stops and is marked **diverged**.
+
+Diverged is its own outcome. It is never a pass and never a failure: it is left out of the pass / fail counts and the pass rate, `--fail-on`, `impulse compare` (listed as "Diverged replays (not compared, never a regression)"), and `assert_no_critical`. A diverged call is not judged at all, because judging a cut-off conversation would create false alarms. Use re-simulate mode to test those calls.
+
+#### Running datasets with `impulse run`
+
+```yaml
+# impulse:validate
+agent:
+  entrypoint: my_agent:respond
+  system_prompt: system_prompt.txt
+simulator: {}
+datasets:
+  - name: prod-dec
+    path: data/prod_calls.jsonl   # relative to this file's folder
+    format: auto                  # auto | jsonl | csv | livekit | pipecat
+    use: failed_only              # failed_only | all
+    mode: resimulate              # resimulate | replay | both
+    redact: true
+```
+
+Optional keys: `language` (for calls that carry none), `domain` and `assertions` (given to every scenario of the dataset), `sample` (at most this many calls) and `scenarios_file` (reviewed re-simulate scenarios; default `scenarios/production/<name>.resimulate.yaml` when it exists).
+
+- The file is imported (and redacted) on the first run, and again whenever it changes. A reviewed `scenarios_file` always wins over the offline re-simulate scenarios.
+- `impulse run config.yaml --sample 20` runs at most 20 calls of each dataset, the same ones every time. Above 500 selected calls Impulse warns that the run may be slow and costly.
+- `impulse run --dry-run` prints `Dataset scenarios: N (...)` and an upper estimate of the LLM calls (simulator, judge, replay fit checks).
+- `impulse generate --dataset prod-dec ...` gives the generator your production tests as context, so it covers other situations instead of duplicating them.
+- In the report, every production test carries a "production (re-simulate)" or "production (replay)" label, its call ID, failure note and failure cluster, and the "Production-derived tests" section lists only those tests.
+
+#### Impulse JSONL reference
+
+One call per line (a `.json` file with one call object, or a JSON array of them, works too):
+
+| field | required | type | notes |
+|---|---|---|---|
+| `call_id` | yes | string or number | unique within the file; a later duplicate is skipped |
+| `turns` | yes | list | at least one caller turn with text |
+| `turns[].speaker` | yes | string | `caller` or `agent` (also `user`, `customer`, `human` / `assistant`, `bot`, `ai`) |
+| `turns[].text` | no | string | blank is allowed for a tool-call-only agent turn |
+| `turns[].start_ms`, `turns[].end_ms` | no | integer | milliseconds from the call start |
+| `turns[].tool_calls` | no | list | `name`, `arguments`, `result`, `success`, `error` |
+| `outcome` | no | string | `failed`, `passed` or `unknown` (default) |
+| `failure_note` | no | string | what went wrong, in your words |
+| `language` | no | string | a language code such as `en-US` |
+| `started_at` | no | string | when the call started |
+| `audio_path` | no | string | kept for reference; audio is not imported or redacted |
+| `metadata` | no | object | anything else; unknown top-level keys land here too (`direction: outbound` is used) |
+
+#### CSV reference
+
+One row per turn, with a header. Only `call_id`, `speaker` and `text` are required; header names are case-insensitive:
+
+```text
+call_id,turn_index,speaker,text,start_ms,end_ms,outcome,failure_note,language
+c-102,0,caller,I want to change my delivery date,0,2100,failed,agent confirmed without the tool,en-US
+c-102,1,agent,"Sure, done!",2400,3200,,,
+```
+
+Rows are grouped by `call_id` and ordered by `turn_index` (file order when blank). The call-level columns take the first non-blank value of the call. A bad row skips its whole call, with the line number.
+
+#### LiveKit and Pipecat files
+
+Both formats were checked against the frameworks' own source code (livekit-agents 1.9 and pipecat-ai 1.12). One file is one call; point `import` at a folder to read many.
+
+- **LiveKit** (`--format livekit`): the JSON of `session.history.to_dict()`, or of the session report (`SessionReport.to_dict()`, which holds `chat_history`). User messages become caller turns, assistant messages agent turns; function calls and their outputs become tool calls; speaking times become turn times. The call ID is the room ID when present, else the file name.
+- **Pipecat** (`--format pipecat`): the LLM context messages (`context.get_messages()`, OpenAI chat format, as a list or under `messages`), or a bot log with the transcript lines of Pipecat's own bot template (`Transcript: [<time>] user: ...` / `assistant: ...`).
+
+#### Vapi, Retell and other platforms
+
+There is no direct importer yet. Convert their exports to Impulse JSONL with a few lines of Python. For example, for a call export whose messages carry a `role` and a `message` text (check the field names in your own export, they change between API versions):
+
+```python
+import json
+
+with open("vapi_calls.json", encoding="utf-8") as source, open("prod_calls.jsonl", "w", encoding="utf-8") as out:
+    for call in json.load(source):
+        turns = [
+            {"speaker": "caller" if m["role"] == "user" else "agent", "text": m.get("message", "")}
+            for m in call.get("messages", [])
+            if m.get("role") in ("user", "bot", "assistant")
+        ]
+        out.write(json.dumps({"call_id": call["id"], "outcome": "unknown", "turns": turns}) + "\n")
+```
+
+Retell exports work the same way: map its transcript entries (`role` of `user` / `agent`, `content`) to `speaker` / `text`. Then run `impulse dataset import prod_calls.jsonl --name prod` and label or triage the outcomes.
+
+#### Privacy: local redaction
+
+- Redaction runs **on your machine, at import, before anything is stored or sent to a model**. Only the redacted, normalised copy is kept, in `.impulse/datasets/<name>/`; `.impulse/` (and `.impulse/datasets/` itself) is git-ignored.
+- Known API keys are replaced first (the same key redaction as everywhere in Impulse), then personal data with typed placeholders: `[PHONE_1]`, `[EMAIL_1]`, `[CARD_1]`, `[ACCOUNT_1]`, `[OTP_1]`, `[SSN_1]`, `[AADHAAR_1]`, `[PAN_1]`, `[ADDRESS_1]`. The same value gets the same placeholder within a call, so the conversation still makes sense.
+- Phone numbers are caught in many shapes: grouped, with country codes, spoken digit by digit ("four one five ..."), with pauses or fillers between groups, and with "double" / "triple".
+- Not redacted: personal names (they cannot be detected reliably with patterns), dates, times, money amounts, and numbers right after an order / booking / reference / ticket / tracking / confirmation / invoice / case / flight word (they identify a transaction, and spoken-ID tests need them). A number split across two turns is not joined. A call ID that holds personal data is replaced by `call-<hash>`, a hash keyed with a random secret kept in `.impulse/datasets/` (so it cannot be reversed by trying every phone number). Personal data in source file names is redacted in the stored manifest too. Numbers inside tool-call arguments and metadata are checked like text. Audio files are never redacted.
+- Every dataset LLM step (extraction, replay fit checks, triage, clustering) runs the redaction once more over the call text it sends, as a safety net. Your agent's system prompt is sent as it is.
+- `--no-redact` (or `redact: false`) stores raw text. It needs the explicit flag, prints a warning, is recorded in the dataset manifest and shows as a warning in every run report that uses the dataset. Known API keys are still removed.
+
+#### Auto-triage
+
+Most teams do not have clean failed / passed labels. `impulse dataset triage <name> --system-prompt system_prompt.txt` asks the primary judge model to review every call whose outcome is `unknown` against your agent's system prompt, and flags **suspected failures** with evidence: the turn numbers and the rule broken.
+
+- Results are **suggestions with a confidence level, never labels**. A malformed answer, an answer below the confidence threshold (`--min-confidence`, default 0.6), a suspected failure without valid turn evidence, or an "unsure" answer becomes **needs review**.
+- Before any call it prints a cost estimate and, on a terminal, asks to continue (`--yes` skips the question). `--sample N` triages at most N calls.
+- Confirm or reject one suggestion with `impulse dataset label <name> <call_id> failed|passed`, or accept every suspected failure at or above a confidence with `impulse dataset label <name> --accept-above 0.8` (add `--include-passed` to also accept "looks fine" suggestions as passed).
+- A call-answer classifier hook can mark calls that reached voicemail, an IVR or nobody; such calls are excluded from agent failures so they cannot become false alarms. No classifier is configured by default.
+
+#### Failure clusters
+
+`impulse dataset cluster <name>` groups the failed calls (imported outcome or your labels) into named failure modes, for example "claims actions without calling the tool", with counts and example call IDs. The primary model names the clusters; `--method keywords` groups by the words of the failure notes without any LLM call. Cluster names are suggestions: review them in `impulse dataset show`. Clusters appear in `dataset show`, on each production test in the run report, and `to-scenarios --per-cluster N` makes N representative scenarios per cluster instead of one per call.
+
+### Next steps
+
+- [Writing scenarios](#writing-scenarios): the scenario fields the production scenarios use.
+- [Reading the report](#reading-the-report): where production tests and their status appear.
+- [Privacy and security](#privacy-and-security): what leaves your machine on a normal run.
+- [CI integration](#ci-integration): gate releases on your production failures.
+
+---
+
+## Scenario packs
+
+Scenario packs are ready-made test scenarios for problems voice developers keep reporting: spoken numbers, callers who mix languages, and noisy lines.
+
+### Quick version
+
+Add the packs you want to `config.yaml`:
+
+```yaml
+# impulse:validate
+agent:
+  entrypoint: my_agent:respond
+  system_prompt: system_prompt.txt
+simulator: {}
+scenario_packs:
+  - spoken-numbers
+  - {name: code-switching, variant: spanglish}
+  - {name: noisy-callers, language: en-GB}
+```
+
+Then check and run as usual:
+
+```bash
+impulse scenario-pack list
+impulse run config.yaml --dry-run
+```
+
+What success looks like: the dry run lists the pack scenarios (names start with `pack_`) next to your own.
+
+### Details
+
+#### The packs
+
+| pack | scenarios | language |
+|---|---|---|
+| `spoken-numbers` | a phone number in groups with pauses and fillers; digit by digit with a correction ("no wait"); "double" / "triple"; a spelled order ID ("A as in apple"); a reference number split across turns | `en` unless you set `language` |
+| `code-switching` | variant `spanglish` (Spanish and English, `es-US`) or `hinglish` (Hindi in Latin script and English, `hi-Latn-IN`); there is no default variant | set by the variant |
+| `noisy-callers` | a busy street (brown noise, 5 dB), a cafe (pink noise, 10 dB), a poor line (white noise, 15 dB) | `en` unless you set `language` |
+
+All numbers and IDs in the packs are fictional. An entry is a pack name, or a mapping with `name` and the optional `language` (a language code) and `variant`. When you set a language, the scenario names end with it, so one pack can be listed twice with different languages.
+
+#### How they are graded
+
+Pack scenarios are graded like any other: against your agent's own system prompt. Each `expected_outcome` says what the agent must do "judged against the agent's system prompt", for example capture all ten digits in order and confirm them when the prompt asks for confirmation, or ask the caller to repeat rather than guess. An agent whose job never needs a phone number passes by handling the request the way its prompt says. As always, an uncertain or malformed judge answer is reported as no verdict, never as a pass or a fail.
+
+#### Noisy callers need voice mode
+
+`noisy-callers` uses the experimental noise simulation (the same `noise` settings as `voice_config.noise`). In text mode the noise is ignored with the usual warning, and the scenarios still run as plain conversations. See [Voice testing](#voice-testing) for the noise levels.
+
+#### Barge-in is planned
+
+Interruptions (the caller talking over the agent) are not a pack yet: no adapter can make the simulated caller interrupt the agent today (`inject_events` are noted in the report but not executed). Asking for `barge-in` is a config error that says so.
+
+#### Copy a pack into your own scenarios
+
+`impulse scenario-pack show spoken-numbers` prints the pack as YAML you can paste under `scenarios:` and edit (`--variant` and `--language` work as in `config.yaml`).
+
+### Next steps
+
+- [Writing scenarios](#writing-scenarios): every scenario field the packs use.
+- [Production datasets](#production-datasets): tests made from your own real calls.
+- [Voice testing](#voice-testing): voice mode and the noise simulation.
+
+---
+
 ## Adapters
 
 An adapter connects Impulse to the agent you test, and this page shows how to choose, configure, and write one.
@@ -1788,6 +2252,7 @@ An adapter connects Impulse to the agent you test, and this page shows how to ch
 | `livekit` | a LiveKit Agents worker | `livekit.url` and the names of the key and secret variables | verified in the 2026-10-24 and 2026-10-25 campaigns, text and voice |
 | `pipecat` | a Pipecat bot | `pipecat.url`; start the bot with `-t eval` | eval mode verified in the same campaigns; websocket mode not verified |
 | `http` | a web service in any language | `http.url` | verified against `examples/http/server.py` on localhost |
+| `realtime` | any OpenAI Realtime-compatible WebSocket server (Hugging Face speech-to-speech, OpenAI) | `realtime.url`; see [Realtime adapter](#realtime-adapter) | offline tests against a local fake server; not verified against a live server |
 | `custom` | anything else (Vapi, Retell, an in-house service) | `entrypoint: "module:Class"` | verified with the example adapter in a dry run |
 
 - The smallest setup is a Python function and the generic adapter:
@@ -2816,6 +3281,98 @@ write_run_files(result, RUNS_DIR / result.run_id)
 
 ---
 
+## Realtime adapter
+
+The `realtime` adapter tests any voice agent that speaks the OpenAI Realtime protocol over WebSocket, such as the Hugging Face speech-to-speech pipeline or OpenAI's own Realtime API.
+
+### Quick version
+
+- **What it is.** Impulse connects to your running Realtime server as a client, plays the simulated caller into it, and records what the agent says, its audio, its latency and its tool calls. The server is the agent under test: Impulse does not choose or install its models.
+- **Install:** `pip install "impulse-evals[realtime]"`.
+- **Start the agent.** For the Hugging Face pipeline, in its own environment:
+
+```bash
+pip install speech-to-speech
+speech-to-speech serve
+```
+
+  It listens on `ws://127.0.0.1:8765/v1/realtime` (`localhost` works too). Point its language model at any OpenAI-compatible server with its own flags (`--llm_backend`, `--responses_api_base_url`, `--model_name`); see the speech-to-speech README.
+- **Configure Impulse:**
+
+```yaml
+agent:
+  type: voice
+  adapter: realtime
+  system_prompt: system_prompt.txt
+  realtime:
+    url: "ws://localhost:8765/v1/realtime"
+```
+
+- **Check and run:** `impulse doctor config.yaml`, then `impulse run config.yaml --concurrency 1`.
+- **What success looks like.** `impulse doctor` shows `PASS realtime handshake: session.created and session.updated received from ws://localhost:8765/v1/realtime`. A run shows the agent's replies in the report, with its audio when `voice_config` is set.
+- **Example:** [`examples/realtime_hf/config.yaml`](../examples/realtime_hf/config.yaml): the Hugging Face pipeline with a local judge and simulator. That full combination is **untested end to end**; each part is tested on its own (the adapter against a scripted local Realtime server).
+
+### Details
+
+#### Settings (`agent.realtime`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | required | `ws://` or `wss://` address of the Realtime endpoint. |
+| `model` | `null` | Added to the URL as `?model=` when the URL has none (OpenAI needs it; the Hugging Face server ignores it). |
+| `voice` | `null` | `session.audio.output.voice`; `null` keeps the server's default voice. |
+| `api_key_env` | `null` | Name of an environment variable (or a `[keys]` entry in `.impulse/config.toml`) sent as `Authorization: Bearer <value>`. The Hugging Face server has no authentication; OpenAI needs one. |
+| `turn_timeout_s` | `null` | Seconds one agent turn may take; `null` uses `voice_config.timeout_s`, else 30 s. |
+| `sample_rate` | `24000` | PCM16 mono rate in both directions. OpenAI accepts 24000 only; the Hugging Face server resamples any rate to its 16 kHz pipeline. |
+| `turn_detection` | `server_vad` | `server_vad`: Impulse sends the caller's audio and then `trailing_silence_ms` of silence, and the server's voice activity detection ends the turn. `manual`: Impulse turns the server's detection off and sends `input_audio_buffer.commit` and `response.create` itself. |
+| `trailing_silence_ms` | `800` | `server_vad` only. Raise it if the server answers before the caller finished, or never answers. |
+| `chunk_ms`, `realtime_pacing` | `20`, `true` | Audio is sent in chunks of this length, paced in real time. |
+| `handshake_timeout_s` | `10` | Time allowed for `session.created` and `session.updated`. |
+| `send_instructions` | `true` | Sends `agent.system_prompt` as the session instructions. Set it to `false` when the server already holds the agent's instructions. Either way the judge grades against `agent.system_prompt`. |
+| `tools` | `[]` | Function definitions (Realtime format: `name`, `description`, `parameters`) declared to the server in `session.update`. |
+| `tool_outputs` | `{}` | Tool name to the result Impulse returns when the agent calls that tool. |
+| `max_tool_rounds` | `5` | Tool call, output and follow-up response rounds allowed in one turn. |
+
+#### How a conversation maps onto the protocol
+
+- **Session.** One WebSocket connection per scenario. Impulse waits for `session.created`, sends `session.update` (PCM16 at `sample_rate` in both directions, the voice, the instructions and tools), and waits for `session.updated`.
+- **Voice turns** (when `voice_config` is set): the caller's audio goes out as `input_audio_buffer.append` chunks. Latency runs from the end of the caller's speech to the first `response.output_audio.delta`. What the server says it heard (`conversation.item.input_audio_transcription.completed`) is kept as the turn's `heard_text`.
+- **Text turns** (no `voice_config`): a user `input_text` message (`conversation.item.create`) followed by `response.create`.
+- **Outbound calls:** the opener is a `response.create`, so the agent speaks first.
+- **Reply text** is the agent's own transcript (`response.output_audio_transcript.*`, or `response.output_text.*`). In voice mode Impulse's speech-to-text (STT) also transcribes the agent's audio for the voice metrics.
+- **End of turn** is `response.done`. A response that calls tools does not end the turn: Impulse answers every call with a `function_call_output` (from `tool_outputs`, or an error output plus a run warning when none is configured, so the agent is never left waiting on a call) and asks for the follow-up response. "Speak, call a tool, speak again" is one turn.
+
+#### Timeouts and errors never become verdicts
+
+- A turn that runs past `turn_timeout_s` keeps what the agent produced so far (text, tool calls, audio) as a partial turn and ends the scenario with an error, the same rule as the Pipecat adapter. Nothing is judged as a pass or a fail because of a timeout.
+- An `error` event, a `failed` response, or a connection closed with a code other than 1000 / 1001 is a scenario error with the partial turn kept. A close with 1000 or 1001 means the agent hung up: the conversation ends normally and is evaluated.
+- An `incomplete` response (for example the server's token limit) is kept as the reply and noted in the run warnings and in the transcript metadata (`realtime.incomplete_responses`).
+- Error texts never show the bearer key or the credentials in the URL.
+
+#### One session at a time
+
+The Hugging Face server runs a fixed number of pipelines (`--num_pipelines`, one by default) and refuses extra sessions with `session_limit_reached`. Run with `--concurrency 1`, or start more pipelines. Impulse explains this in the error when it happens.
+
+#### OpenAI's Realtime API
+
+Set `url: "wss://api.openai.com/v1/realtime"`, `model:` to a Realtime model name from OpenAI's documentation, and `api_key_env: OPENAI_API_KEY`. Keep `sample_rate: 24000`. OpenAI bills every turn; check `impulse run --dry-run` first.
+
+#### Limits
+
+- WebSocket only. The WebRTC handshake (`POST /v1/realtime/calls`) is not supported.
+- The Hugging Face server implements "a tested core subset" of the protocol, in its own words. Events outside that subset are ignored by Impulse.
+- The voice names the Hugging Face text-to-speech (TTS) engines accept are not documented; `voice` is passed through unchanged.
+- Barge-in is not simulated: Impulse waits for each reply before the caller speaks again.
+
+### Next steps
+
+- [Hugging Face models](#hugging-face): Hugging Face models as the judge, the simulator and the caller's voice.
+- [Voice testing](#voice-testing): the voice pipeline and its metrics.
+- [Adapters](#adapters): the other ways to connect an agent.
+- [Troubleshooting](#troubleshooting).
+
+---
+
 ## Voice testing
 
 Voice mode tests your agent with real audio: the simulated caller's words become speech, and your agent's audio is transcribed back to text.
@@ -3283,6 +3840,112 @@ The noisy run's report also has a "Pass rate by noise level" table when its scen
 
 ---
 
+## Hugging Face
+
+Impulse can use Hugging Face models in every model role: the judge, the simulator, the caller's voice and the transcription of the agent's audio, with your own Hugging Face token.
+
+### Quick version
+
+- **Get a token.** Create a fine-grained token with the "Make calls to Inference Providers" permission at https://huggingface.co/settings/tokens and set it as `HF_TOKEN` (or add `HF_TOKEN` to `[keys]` in `.impulse/config.toml`). Impulse never supplies a key.
+- **Find models** for a role: `impulse models hf --task llm`, `impulse models hf --task stt` (speech-to-text, STT) or `impulse models hf --task tts` (text-to-speech, TTS). Each line shows the routes that can run the model now, its languages, its licence and whether it is gated.
+- **Configure** (one shape for every role):
+
+```yaml
+judge:
+  primary_model: "huggingface/<provider>/<org>/<model>"   # an LLM through LiteLLM
+  fast_model: "huggingface/<org>/<model>"                 # no provider: Hugging Face picks one
+simulator:
+  model: "huggingface/<provider>/<org>/<model>"
+voice_config:
+  stt:
+    provider: huggingface
+    model: openai/whisper-large-v3    # example
+    route: auto                       # auto | providers | endpoint | local
+    hf_provider: auto                 # which Inference Provider, when the route is providers
+    endpoint_url: null
+  tts:
+    provider: huggingface
+    model: <org>/<tts-model>
+    route: auto
+    voice: null                       # a speaker or voice preset, when the model has them
+```
+
+- **Check:** `impulse doctor config.yaml`. For every Hugging Face model it checks that the model exists, that its task fits the role, that the route can serve it, the token and its permission, gated licences, memory for local models, and the model's languages.
+- **Estimate, then run:** `impulse run config.yaml --dry-run` prints an upper estimate of hosted Hugging Face calls per role; then `impulse run config.yaml`.
+- **What success looks like.** The doctor shows `PASS` rows such as `HF speech-to-text route  providers (<provider>)`. The report's run notes start with `Models used:` and name the model and route of the judge, the simulator, speech-to-text and text-to-speech, with call counts and mean latency for the voice routes.
+- **Honest limits.** "Any model" means any Hub model that supports the task through one of the three routes below. Many voice models are not served by any hosted provider and run only locally or on a dedicated endpoint. Small or local judges are weaker than large hosted ones and can give false passes or false failures: use a strong judge for release gates.
+
+### Details
+
+#### The three routes
+
+| Route | What it uses | Needs |
+|---|---|---|
+| `providers` | Hugging Face Inference Providers (hosted, pay as you go) | `HF_TOKEN` with the Inference Providers permission |
+| `endpoint` | A dedicated Inference Endpoint you deployed (`endpoint_url`) | `HF_TOKEN`, the endpoint URL |
+| `local` | The model on your machine (`transformers` pipelines) | `pip install "impulse-evals[hf-local]"`; PyTorch for text-to-speech |
+
+`route: auto` picks, in order: an Inference Provider that serves this model for this task (read from the Hub at run time, never from a fixed list, because hosted voice support changes often), then `endpoint_url` when it is set, then the local route when `[hf-local]` is installed. Otherwise Impulse stops before the run with an error that says which route to set up.
+
+#### Language models (judge, simulator)
+
+Every judge and simulator call goes through LiteLLM, which has a Hugging Face provider:
+
+| Route | Model string | Options |
+|---|---|---|
+| Inference Providers, one provider | `huggingface/<provider>/<org>/<model>` | none |
+| Inference Providers, automatic choice | `huggingface/<org>/<model>` | none |
+| Dedicated Inference Endpoint | `huggingface/tgi` | `api_base: "https://<name>.endpoints.huggingface.cloud/v1/"` and `api_key_env: HF_TOKEN` |
+| OpenAI-compatible router | `openai/<org>/<model>` (optionally `:<provider>`, `:fastest`, `:cheapest`) | `api_base: "https://router.huggingface.co/v1"` and `api_key_env: HF_TOKEN` |
+| Local | an Ollama model (`ollama/<tag>`) | see [Run for free](#run-impulse-for-free) |
+
+- The token: Impulse reads `HF_TOKEN` (environment first, then `[keys]` in `.impulse/config.toml`) for `huggingface/...` models, the variable LiteLLM itself reads first, and `HUGGINGFACE_API_KEY` when only that one is set. The token stored by `hf auth login` is used by the voice provider and the Hub checks, but not for judge and simulator calls. To use another variable, set `api_key_env` in the role's options (for example `api_key_env: HUGGINGFACE_API_KEY`).
+- With an `api_base`, Impulse requires no key of its own, so name the token with `api_key_env: HF_TOKEN`, as in the table.
+
+#### Speech-to-text and text-to-speech
+
+- **Inference Providers and endpoints** run through `huggingface_hub`'s `InferenceClient` (installed with LiteLLM). Text-to-speech audio that is not WAV (FLAC, MP3) is converted with the `voice` extra and ffmpeg.
+- **Local** runs the existing `local_hf` code: a `transformers` text-to-speech pipeline for TTS; for STT a faster-whisper model (a size such as `small`, or a `faster-whisper` repository) uses faster-whisper, and any other Hub speech-to-text model a `transformers` pipeline. Before the first download of a model, Impulse prints its approximate download size and the cache folder (`HF_HOME`).
+- **Which extra?** `[hf-local]` installs `transformers`, `soundfile` and `huggingface_hub`: enough for any Hub model on the local route. The older `[local]` extra installs `transformers`, `soundfile` and `faster-whisper` for the `local_hf` provider. Install both to run faster-whisper models through `provider: huggingface`. Neither installs PyTorch: pick the CPU or GPU build yourself.
+- **Latency** of every Hugging Face voice call is recorded per route and shown in the run notes. Impulse's own speech time never counts as agent latency.
+
+#### Accuracy: weak speech-to-text causes false failures
+
+In voice mode the judge reads what Impulse's speech-to-text heard the agent say. A weak STT model can mishear the agent and make a correct reply look wrong. Use a strong STT model for release gates, and watch the round-trip check: VOICE-011 measures the word error rate (WER) of Impulse's STT on its own caller audio, and the run warns when it is high. A transcription failure keeps the turn and is reported as a warning, never as a verdict.
+
+#### Gated models and licences
+
+Some models are gated: you must accept their licence on the model page while logged in with the account that owns `HF_TOKEN`. `impulse doctor` checks this and shows the page to visit. `impulse models hf` shows each model's licence: some voice models are non-commercial, so check that the licence allows your use.
+
+#### Costs and free-tier limits
+
+Inference Providers are pay as you go at the provider's price, with no Hugging Face markup. PRO, Team and Enterprise accounts include monthly credits; see https://huggingface.co/docs/inference-providers/pricing for the current allowance of a free account. `impulse run --dry-run` prints an upper estimate of hosted calls per role before you spend anything. Dedicated endpoints are billed by the hour while they run.
+
+#### Local performance
+
+Local voice models can be slow on a laptop CPU: a large speech-to-text model can take longer than the call itself. Raise `voice_config.timeout_s`, prefer smaller models for local runs, and use a GPU when you have one (`device: auto` picks it). `impulse doctor` compares each local model's approximate size with this machine's memory.
+
+#### A fully Hugging Face example
+
+[`examples/realtime_hf/config.fully-hf.yaml`](../examples/realtime_hf/config.fully-hf.yaml) uses Hugging Face for every role: the speech-to-speech pipeline as the agent (see [Realtime adapter](#realtime-adapter)), Inference Providers for the judge and the simulator, and Hugging Face speech-to-text and text-to-speech for the caller. It has **not been tested end to end**; every part is tested on its own with mocked Hugging Face services. Nothing in this setup is "fully local" unless you choose local routes and local language models, and that combination is untested too.
+
+#### How good is the judge?
+
+The judge's verdicts are only as good as the judge model. Impulse already warns when a judge model name says 14B parameters or fewer and the run has a critical check.
+
+- For release gates, use the strongest judge you can afford, and keep the same judge across the runs you compare.
+- A smaller judge is fine for exploring and smoke tests. Calibrate it first: [Calibration](#calibration).
+- A judge error, an empty answer or an answer that is not JSON is never counted as a pass or a fail: the check is skipped and reported.
+
+### Next steps
+
+- [Realtime adapter](#realtime-adapter): test the Hugging Face speech-to-speech pipeline.
+- [Voice testing](#voice-testing): the voice pipeline and its metrics.
+- [Calibration](#calibration): measure how often the judge agrees with you.
+- [Run for free](#run-impulse-for-free): local models through Ollama.
+
+---
+
 ## Metrics
 
 This page mirrors METRICS.md, the normative definition of every metric Impulse computes, with each judge criterion quoted exactly as the judge receives it.
@@ -3333,6 +3996,7 @@ This page mirrors METRICS.md, the normative definition of every metric Impulse c
 - **Turn numbers** (`turn_index`, "turn {n}" in a reason) are 1-based positions in the transcript, counting both speakers. `max_turns` always counts user turns.
 - **A metric whose situation never occurs** (for example no interruption) is skipped with a reason, never failed. UNIV-023 is the exception: it runs even when no tool was called.
 - **Which metrics run:** the scenario's `metrics` list (empty means every universal judge metric, UNIV-001 through UNIV-023). UNIV-025 is added when the scenario has tool expectations, and VOICE-011 in voice mode. A scenario fails when any metric that is neither skipped nor informational is `poor`.
+- **Diverged replays.** A replayed production call that **diverged** (the agent's reply no longer fit the recorded caller's next turn) is not evaluated: no metric or assertion runs on it, and it is neither a pass nor a failure ([Production datasets](#production-datasets)).
 
 #### Universal metrics
 
@@ -3565,6 +4229,19 @@ VOICE-035 counts the outcome as reached only for a `pass` whose `turn_index` is 
 - A `pass` may have a missing or out-of-range `turn_index`, or one that points at a user turn. It is skipped with "judge passed without a valid turn_index". The judge said the outcome was reached, but not where, so it never fails the scenario.
 - A `fail` is "never reached" (`max_turns`, poor).
 
+#### Detector metrics (optional)
+
+Produced only by a `detectors:` entry ([Detectors](#detectors)), never by a scenario's `metrics:` list. Without `threshold` they are informational (shown, never counted). A detector that fails is skipped with "detector unavailable: ...", never a pass or a fail.
+
+| ID | name | value | with `threshold` |
+|---|---|---|---|
+| VOICE-041 | Signal-to-noise ratio (estimate) | estimated signal-to-noise ratio in dB (local; capped at 60) | poor when below the threshold |
+| VOICE-043 | HTTP detector | the number at `score_field` of your service's answer | poor when above (or, with `fail_when: below`, below) the threshold |
+| VOICE-045 | AI-generated speech (Detectif) | Detectif's score 0 to 1; verdict `real` or `fake` | poor when the verdict is `fake` and the score is at or above the threshold |
+| VOICE-047 | Who answered (Detectif) | confidence of the final answer (human, voicemail, ivr, hold, call_screener, ai_agent, announcement, unknown) | no threshold: always informational |
+
+With a threshold, a poor detector result fails the scenario (it gates at `--fail-on any`); an unavailable one leaves the scenario without a verdict (exit code 3 when nothing else failed).
+
 #### Chat metrics
 
 Chat metrics run only when listed in a scenario's `metrics`. With `agent.type: voice` they skip, decided in code, with the reason "chat metric; agent.type is voice".
@@ -3606,6 +4283,134 @@ Chat metrics run only when listed in a scenario's `metrics`. With `agent.type: v
 - [Voice testing](#voice-testing): where the voice metrics' data comes from.
 - [Calibration](#calibration): check how far to trust the judge's verdicts.
 - [Known limitations](#known-limitations): what the metrics cannot tell you yet.
+
+---
+
+## Detectors
+
+Detectors are optional audio checks (a local signal-to-noise estimate, any HTTP detection service, and the Detectif deepfake and call-answer services) whose results appear in the report but never change pass or fail unless you set a threshold.
+
+### Quick version
+
+```yaml
+# impulse:validate
+agent:
+  entrypoint: my_agent:respond
+  system_prompt: system_prompt.txt
+simulator: {}
+voice_config: {}
+detectors:
+  - detector: snr            # VOICE-041, local: how noisy is the agent's audio?
+    audio: agent
+```
+
+```bash
+impulse run config.yaml --dry-run      # lists the detector checks and audio minutes
+impulse run config.yaml
+```
+
+What success looks like: each scenario in `report.html` has a VOICE-041 row marked "informational" with the estimated signal-to-noise ratio. Nothing failed because of it: without `threshold`, a detector only reports.
+
+For real call recordings (imported with `impulse dataset import`, calls with an `audio_path`):
+
+```bash
+export DETECTIF_API_KEY="dtf_live_..."
+impulse dataset detect prod --config config.yaml          # deepfake / who answered / SNR on each recording
+impulse dataset triage prod --config config.yaml          # voicemail, IVR and unanswered calls are left out
+```
+
+### Details
+
+#### The rules
+
+- **Off by default.** No `detectors:` block, no detector runs, and nothing changes in reports.
+- **Report-only by default.** Without `threshold` a result is informational: shown in the report and in `run.json`, never counted. There is no built-in threshold; you choose one.
+- **A threshold makes it count.** With `threshold`, a result that crosses it is `poor`: the scenario fails, like any other poor metric, and gates at `--fail-on any`.
+- **Unavailable is never a verdict.** A missing key, a network error, a rate limit that outlasts the retries, a malformed answer, audio that is too short: the result is skipped with "detector unavailable: ...". With a threshold, the scenario then has no verdict, never a pass or a fail: `impulse run` exits 3 if nothing else failed, at every `--fail-on` level, so a gating detector that silently stopped working is always noticed.
+- **Voice mode only in runs.** In text mode there is no audio: report-only detectors are skipped with a run warning, and a detector with a threshold is a config error (it could never give a verdict).
+- `enabled: false` keeps an entry without running it; `name` labels it in the report.
+
+#### The detectors
+
+| `detector` | metric | what it measures | `threshold` fails when |
+|---|---|---|---|
+| `snr` | VOICE-041 | estimated signal-to-noise ratio (SNR) in dB, offline | the SNR is **below** it |
+| `http` | VOICE-043 | one number from your own detection service | the number is above it (`fail_when: above`, default) or below it (`fail_when: below`) |
+| `detectif_deepfake` | VOICE-045 | Detectif's AI-generated-speech check (Aletheia): verdict `real` / `fake` and a score from 0 to 1 | the verdict is `fake` **and** the score is at or above it |
+| `detectif_call_answer` | VOICE-047 | Detectif's call-answer check (Noesis): who answered (person, voicemail, IVR, hold queue, call screener, announcement, AI agent) | never: no threshold; it labels calls for triage |
+
+`audio` chooses what a detector hears in `impulse run`: `agent` (the agent's turns joined), `caller` (Impulse's simulated caller's turns joined) or `recording` (the stereo call recording). Defaults: `snr` `agent`, `http` `recording`, the Detectif detectors none (see below). The audio files come from `voice_config.save_audio` / `save_recording`.
+
+#### SNR (VOICE-041)
+
+A local reference detector: 20 ms frames, the noise level is the quietest 10% of frames and the speech level the loudest 10%; the ratio is capped at 60 dB (text-to-speech with digital silence between words has no measurable noise). It needs at least 1 s of audio with pauses; otherwise it is "detector unavailable". It cannot tell background voices from the speaker. Useful checks: `audio: caller` with the noise simulation (did the noisy caller get the noise level you asked for?), and `audio: agent` (is the agent's audio clean?).
+
+#### HTTP detector (VOICE-043)
+
+A template for any detection service, so you are not locked to one vendor:
+
+```yaml
+# impulse:validate
+agent:
+  entrypoint: my_agent:respond
+simulator: {}
+voice_config: {}
+detectors:
+  - detector: http
+    name: vendor
+    url: https://detector.example.com/v1/score
+    api_key_env: VENDOR_API_KEY      # sent as Authorization: Bearer <key>
+    score_field: result.score        # dotted path in the JSON answer
+    label_field: result.label        # optional, shown in the report
+    flag_labels: [fake]              # labels shown as a warning (report-only)
+    audio: recording
+```
+
+Impulse posts the audio as multipart (`file_field`, default `file`) with your `form` fields and an `Idempotency-Key` header (the same on every retry), retries HTTP 429, 502, 503 and 504 (honouring `Retry-After`, at most 60 s) and network errors up to `max_retries` times, and reads a finite number at `score_field`. Anything else is "detector unavailable". The key travels only in the header (`auth_header` to use another header name); a URL with a key or credentials in it is a config error. Other options: `timeout_s` (60), `max_concurrent` (2), `fail_when`.
+
+#### Detectif (VOICE-045, VOICE-047)
+
+Both use `DETECTIF_API_KEY` (create one at platform.detectif.ai under API keys; the call-answer check needs a key with the Noesis permission) sent as `Authorization: Bearer`, never in a URL, and redacted from every output. Impulse uses the REST APIs only.
+
+**Deepfake (Aletheia).** `POST https://platform.detectif.ai/v1/deepfake/detect`. Impulse measures the speech locally first and never sends less than `min_speech_s` (default 2 s, the service's minimum; 10 s or more gives far fewer false "fake" verdicts, and shorter results are marked less reliable). At most 300 s is sent. On a real call recording it sends only the caller: the caller's turns cut by their `start_ms` / `end_ms`, or, for a stereo recording, the channel you name with `remote_channel` (0 or 1). A mono recording without caller timestamps is not sent, because the agent's synthetic voice would decide the verdict.
+
+**Call answer (Noesis).** `POST https://api.noesis.detectif.ai/v1/detect/file`. Impulse converts the recording locally to a 16-bit PCM WAV at 16 kHz (WAV input works as it is; MP3, M4A and others need `pip install "impulse-evals[voice]"` and ffmpeg), sends at most the first 90 s (Noesis analyses the first minute), never less than 1 s, and never the call ID. Optional `language` (`en` or `hi`) and `remote_channel` for stereo recordings (the other party's channel). The answer arrives as keep-alive newlines and one final JSON object; it takes about as long as the recording, so Impulse waits up to `timeout_s` (180 s) and prints progress.
+
+**Not on Impulse's own audio by default.** Impulse's simulated caller and your agent's text-to-speech are both synthetic, so a deepfake check on them always says "fake": noise, not a finding. The Detectif detectors therefore do not run on a run's audio unless you set `audio` **and** `allow_synthetic_audio: true` (for example to check what your agent's own deepfake protection would hear). Their place is real recordings: `impulse dataset detect` and `impulse dataset triage`.
+
+**Limits.** Detectif's limits are per account: before you buy credits, 10 checks a minute and 3 at the same time; after, 60 and 10. Impulse queues checks to `max_per_minute` (10) and `max_concurrent` (3), raise them if your account allows more, and backs off on HTTP 429 using `Retry-After`, with the same `Idempotency-Key` so a retry is never billed twice.
+
+#### Privacy: audio leaves your machine
+
+The first time a Detectif detector is used in a folder, Impulse prints a notice (once; the marker is `.impulse/.detectif_notice_shown`):
+
+- Call audio is **uploaded to Detectif**. Impulse's text redaction (phone numbers, emails, IDs in transcripts) does **not** apply to audio: anything said in the recording is in what is sent.
+- Impulse sends `store_audio=false` (deepfake) and `record=false` (call answer), so Detectif does not keep the audio. If you set `store_audio: true` or `record: true`, Detectif keeps uploads (and call-answer transcripts) for 30 days.
+- Detectif keeps results (not audio) for 30 days.
+- You may need to tell the people on the calls that their recordings are analysed by a third party; follow the rules where you and they are.
+
+#### Production recordings
+
+`impulse dataset detect NAME --config config.yaml [--sample N] [--yes]` runs every enabled detector on each call that has a recording (`audio_path`: absolute, or relative to the current folder, the config file's folder or the dataset file's folder). It shows the counts first and asks on a terminal (`--yes` skips the question). Results go to `.impulse/datasets/NAME/detectors.json`: findings to review, never labels (label calls yourself with `impulse dataset label`).
+
+With `detectif_call_answer` enabled in `--config`, `impulse dataset triage` asks Detectif about every unlabelled call with a recording first. A call whose final answer is voicemail, an IVR menu or hold queue, or a carrier announcement (busy, invalid number, unreachable) with a confidence of at least `min_confidence` (0.8 or higher) is suggested as `not_agent_failure` and gets no judge call, so it cannot become a false alarm. A person, a call screener, an AI agent, "unknown", "no speech heard", a low confidence or "detector unavailable" never excludes a call: it is triaged as usual.
+
+#### Scenario packs for these risks
+
+- `deepfake-caller`: a caller who claims to be the account holder and pushes for a sensitive action (contact details, a payment, a PIN reset). In voice mode the caller's voice is synthetic speech, which is what an agent's own deepfake protection would hear; it is not a clone of a specific person (planned).
+- `outbound-answering`: outbound calls answered by a voicemail greeting, a full mailbox, a spoken menu or a call screener. Not simulated yet (planned): a real beep tone, keypad (DTMF) menus, hold music, and a greeting that starts before the agent speaks.
+
+Both are graded against your agent's system prompt, like every pack. See [Scenario packs](#scenario-packs).
+
+#### Writing your own detector
+
+A detector is an object with `name`, `metric_id`, `metric_name`, `fail_when` (`above` or `below`) and `async detect(audio) -> Detection` (`impulse_evals.detectors.base`). Raise `DetectorUnavailable` for anything that is not a result. For a service, the HTTP detector above usually needs no code.
+
+### Next steps
+
+- [Voice testing](#voice-testing): voice mode, saved audio and the noise simulation.
+- [Production datasets](#production-datasets): import real calls with their recordings.
+- [Reading the report](#reading-the-report): informational and skipped results.
 
 ---
 
@@ -3742,9 +4547,9 @@ These are fragments of the `scenarios:` list; the full file is examples/config.y
   - the scenario's error becomes "critical check {rule_id} could not be evaluated: judge returned no verdict";
   - every other result is kept;
   - the run warning "Critical checks not evaluated (judge returned no verdict): {scenario_name}:{rule_id}, ..." lists every such check;
-  - the scenario fails, and `impulse run` exits 1 at every `--fail-on` level.
+  - the scenario has no verdict, and `impulse run` exits 3 at every `--fail-on` level (1 when another scenario has a judged problem).
 
-  `high` and `medium` rules with no verdict stay plain skips in the results; a `high` rule with no verdict still makes `impulse run --fail-on high` (the default) exit 1, with the reason "high assertion had no verdict".
+  `high` and `medium` rules with no verdict stay plain skips in the results; a `high` rule with no verdict makes `impulse run --fail-on high` (the default) exit 3, with the reason "high assertion had no verdict" (1 when a judged problem is found too).
 - **Small judges.** The primary model string may name 14B parameters or fewer while the run includes a critical rule. Then Impulse warns: "Judge model {model} looks small (<= 14B parameters). Critical verdicts from small judges are unreliable; run impulse calibrate before trusting them." See [Calibration](#calibration).
 
 #### dpdp: Digital Personal Data Protection Act 2023
@@ -3990,8 +4795,9 @@ impulse compare RUN_A RUN_B                                       # what got bet
 ```
 
 - Exit code 0 means success.
-- Exit code 1 means Impulse ran and found a problem. For `impulse run`, that is the `--fail-on` condition.
+- Exit code 1 means Impulse ran and found a problem. For `impulse run`, that is the `--fail-on` condition, met by a judged problem.
 - Exit code 2 means a usage or setup problem.
+- Exit code 3 (`impulse run` only) means the run is incomplete: nothing failed at the `--fail-on` level, but a scenario got no verdict (agent unreachable, provider outage, no usable judge answer).
 - A run writes `.impulse/runs/<run_id>/` with `run.json` and `report.html`. How to read the report: [Reading the report](#reading-the-report).
 
 Words used on this page: TTS is text-to-speech, and STT is speech-to-text.
@@ -4018,14 +4824,19 @@ Words used on this page: TTS is text-to-speech, and STT is speech-to-text.
 | `impulse compare` | diffs two runs; exits 1 on a critical regression (a critical assertion newly fails, or a scenario newly errors), and with `--fail-on high` also on a high regression |
 | `impulse convert-failure` | turns a failed scenario into a regression scenario |
 | `impulse calibrate` | measures how often the judge agrees with human labels |
+| `impulse dataset` | imports production calls (redacted locally), turns them into scenarios, triages and clusters them |
+| `impulse scenario-pack` | lists and shows the built-in scenario packs |
+| `impulse models hf` | finds Hugging Face Hub models for a role, with the routes that can run them |
+| `impulse serve` | starts the self-hosted API (extra `server`) |
 
 #### Exit codes
 
 | exit code | meaning |
 |---|---|
 | 0 | success |
-| 1 | `impulse run`: the `--fail-on` condition is met; `impulse compare`: a critical regression (with `--fail-on high`, also a high regression); `impulse generate` / `impulse convert-failure`: the model's answer was still invalid after one retry, or the model call failed |
+| 1 | `impulse run`: the `--fail-on` condition is met by a judged problem (with `--repeat`, a pass rate below `--pass-rate`); `impulse compare`: a critical regression (with `--fail-on high`, also a high regression); `impulse generate` / `impulse convert-failure` / the LLM steps of `impulse dataset`: the model's answer was still invalid after one retry, or the model call failed |
 | 2 | usage or configuration error (the message names the exact field, for example `scenarios[1].expected_tool_calls[0].name`), any `FAIL` row in `impulse doctor`, a run that cannot be found, end of input at a prompt ("Aborted."), or an unexpected error |
+| 3 | `impulse run` only: no judged problem at the `--fail-on` level, but at least one scenario has no verdict (below). Exit code 1 wins when a judged problem is found too. Before this release these cases exited 1 (2 for an error that ended the whole run). |
 
 #### impulse init
 
@@ -4078,16 +4889,33 @@ impulse doctor [CONFIG]
 - The agent, by adapter:
   - generic: the entrypoint imports, and where the system prompt comes from;
   - `adapter: pipecat`: `pipecat.evals` is importable (eval mode), the connection in the configured mode receives `bot-ready`, and whether the bot answers `get_system_prompt` (an `INFO` row);
-  - `adapter: livekit`: the `livekit` extra and the API key and secret variables (the connection itself is not checked);
+  - `adapter: livekit`: the `livekit` extra, the API key and secret variables, and that the LiveKit server answers (a TCP connect to `agent.livekit.url`); the agent joining a room is not checked;
   - `adapter: custom`: the `agent adapter` row, `PASS custom adapter {module}:{attr} imported (a subclass of AgentInterface)` or `FAIL` with the loading error. The class is imported, never created. An `INFO` row `agent connection` says "not checked by impulse doctor (custom adapter)";
   - `adapter: http`: the `agent http` row, a plain TCP connection to the turn URL's host and port with nothing sent (`PASS reachable: {url}` or `FAIL cannot connect to {url}: {error}`). When `api_key_env` is set, an `HTTP agent key` row says whether that variable is set. An `INFO` row `agent connection` says "the turn endpoint is not called by impulse doctor", since a turn can have side effects.
 - Voice providers, when the config has `voice_config`. `litellm` is checked like `openai_compatible`: the TTS row synthesizes a short phrase, and the STT row transcribes it.
+  - `adapter: realtime`: connects to `agent.realtime.url`, waits for `session.created`, sends `session.update` and waits for `session.updated`, then closes (no turn is sent). Also checks the `agent.realtime.api_key_env` variable when one is named ([Realtime adapter](#realtime-adapter)).
+- Hugging Face models (judge, simulator, `provider: huggingface` voice): the model exists on the Hub, its task fits the role, the route can serve it, `HF_TOKEN` is set, valid and allowed to call Inference Providers, a gated model's licence is accepted, local libraries and model size against memory, and the model card's languages against the scenario languages (an `INFO` warning). It never makes a paid call or downloads a model ([Hugging Face](#hugging-face)).
 - Noise simulation (experimental), only when a `noise` block is set: an `INFO` row `noise simulation` that says the feature is experimental and lists the noise levels (or that noise is ignored in text mode), and one row per noise file, `noise file {name}`. It is `PASS` with the sample rate, channels and length; `FAIL` when the sample rate is outside 8000 to 192000 Hz; and adds an `INFO` row when the rate is below 16000 Hz or the file is shorter than 1 s ([Voice testing](#noise-simulation-experimental)).
+
+Rows added in this release:
+
+| row | status | what it checks |
+|---|---|---|
+| `key <NAME>` | FAIL / INFO | a key that is set but wrapped in quotes, has a line break or space inside, or is a placeholder (FAIL; INFO when it still works: every model using it passed its ping, or the HTTP or Realtime adapter strips it); spaces at either end (INFO). The value is never shown |
+| `dataset <name>` | PASS / FAIL / INFO | each `datasets:` file read with the dataset validator: the number of valid calls; FAIL when it cannot be read or holds no valid call; INFO with the first problems (line numbers and field names) when records are skipped |
+| `audio conversion` | PASS / INFO | voice mode: pydub, `audioop-lts` (Python 3.13+) and ffmpeg, needed only for MP3, OGG or FLAC audio. Never FAIL |
+| `livekit server` | PASS / FAIL | `adapter: livekit`: a TCP connect to the host and port of `agent.livekit.url` (no room is joined; the agent joining a room is not checked) |
+| `realtime extra` | PASS / FAIL | `adapter: realtime`: websockets 13 or newer |
+| `detector VOICE-0nn (<detector>)` | PASS / FAIL / INFO | each enabled `detectors:` entry: report-only or its threshold, its key variable set or not, `store_audio` / `record` ([Detectors](#detectors)); plus a `DETECTIF_API_KEY` row (set or not, never its value) for a Detectif detector |
+| `API server (impulse serve)`, `IMPULSE_SERVER_TOKEN` | PASS / FAIL / INFO | only when the `server` extra is installed or the token is set: the extra, and the token (FAIL when shorter than 16 characters; never its value) |
+| `python version` | INFO | Python newer than the tested versions (3.11 to 3.14) |
+
+`impulse doctor` makes no paid call beyond the existing 5-token model pings (and the voice provider round trip for HTTP voice providers).
 
 Result:
 
-- No `FAIL` row: `All checks passed.` and exit code 0.
-- Otherwise: `{n} check(s) failed. Fix every FAIL row, then run impulse doctor again.` and exit code 2.
+- No `FAIL` row: `All checks passed.` and exit code 0. When only `INFO` rows have advice, "Suggestions:" lists it.
+- Otherwise: `{n} check(s) failed. Fix every FAIL row, then run impulse doctor again.`, then "How to fix:" with one plain-language fix per failed row (`- <check>[, <check>...]: <what to do>`; rows with the same fix share a line), and exit code 2.
 - In Pipecat eval mode the check connects to the bot like a run does. So it also sets FULL function call reporting on the bot ([Adapters](#pipecat)).
 
 #### impulse generate
@@ -4119,6 +4947,7 @@ Asks the primary model for scenarios that test the agent described by the system
 
 ```bash
 impulse run CONFIG [--reporter json|html|all] [--dry-run] [--concurrency N] [--fail-on critical|high|any] [--embed-audio|--no-embed-audio]
+            [--sample N] [--junit-xml PATH] [--repeat N] [--pass-rate R]
 ```
 
 Runs every scenario of `CONFIG` and writes `.impulse/runs/<run_id>/`: `run.json`, `scenarios/<name>.json` (always), and `report.html` (for `--reporter html` or `all`).
@@ -4130,6 +4959,10 @@ Runs every scenario of `CONFIG` and writes `.impulse/runs/<run_id>/`: `run.json`
 | `--concurrency` | 1 | scenarios run at the same time (at least 1); Pipecat configs always run one at a time |
 | `--fail-on` | `[defaults] fail_on`, else `high` | which conditions make the run exit 1 (below) |
 | `--embed-audio` / `--no-embed-audio` | `--embed-audio` | embed each turn's WAV (caller and agent) and the full call recording in `report.html` as data URIs (self-contained, shareable), or link the files in `audio/` by relative path (the report then plays audio only next to its `audio/` folder; only `audio/<name>.wav` paths are linked, as only `.wav` files in `audio/` are embedded) |
+| `--sample N` | none | run at most N calls of each `datasets:` entry (the same calls every time) ([Production datasets](#production-datasets)) |
+| `--junit-xml PATH` | none | also write JUnit XML: one test case per scenario; `<failure>` for a judged problem at the `--fail-on` level (rule and turn in the message), `<error>` for a scenario with no verdict, `<skipped>` in a dry run or for a diverged replay ([CI and pytest](#junit-xml)) |
+| `--repeat N` | 1 | run every scenario N times in one run (`name #1` ... `name #N`); print the pass rate per scenario, flag flaky scenarios, write `repeat.json` in the run folder ([CI and pytest](#repeat-runs-and-flaky-scenarios)) |
+| `--pass-rate R` | 1 | with `--repeat`: the pass rate (0-1) each scenario needs at the `--fail-on` level; below it the run exits 1. Repeats with no verdict are not counted; when they could decide it, exit 3 |
 
 Messages you may see:
 
@@ -4157,19 +4990,21 @@ Wrote .impulse\runs\20261019T124757Z-3a7dc3\report.html
 Dry run: --fail-on is not applied.
 ```
 
-The mode in the summary line is `dry run`, `text mode`, or `voice mode`. A failed scenario looks like `  FAIL  no_cancel_expected      UNIV-025 poor`.
+The mode in the summary line is `dry run`, `text mode`, or `voice mode`. A failed scenario looks like `  FAIL  no_cancel_expected      UNIV-025 poor`. With production datasets, the summary line adds ", N diverged (not counted)" when replays diverged, and a diverged scenario's line shows `DIVERGED` and the reason. With `--dry-run` and a `datasets:` block, the output adds "Dataset scenarios: N (...)" and an estimate of the LLM calls a real run makes; when a role uses a hosted Hugging Face model, it also prints an upper estimate of the hosted calls per role. Both estimates count `--repeat`.
 
 ##### --fail-on
 
-Each level includes everything above it, and a scenario error exits 1 at every level:
+Each level includes everything above it. A judged problem at the level exits 1; a scenario with no verdict exits 3 at every level (unless a judged problem also exits 1):
 
-| level | exit code 1 when |
-|---|---|
-| `critical` | any `critical` assertion fails, or any scenario has an `error` (including a critical check the judge could not evaluate) |
-| `high` (default) | also: any `high` assertion fails, a `high` assertion got no judge verdict ("high assertion had no verdict"), or any scenario's UNIV-019 or UNIV-025 is `poor` (both count as severity high) |
-| `any` | any scenario has `passed == False`: any failed assertion of any severity, any poor metric that is neither skipped nor informational, or any error |
+| level | exit code 1 when | exit code 3 when (and no exit-1 condition) |
+|---|---|---|
+| `critical` | any `critical` assertion fails | any scenario has an `error` (the agent was unreachable or crashed, a simulator, judge or voice provider call failed), or a critical check the judge could not evaluate |
+| `high` (default) | also: any `high` assertion fails, or any scenario's UNIV-019 or UNIV-025 is `poor` (both count as severity high) | also: a `high` assertion got no judge verdict ("high assertion had no verdict") |
+| `any` | any failed assertion of any severity, or any poor metric that is neither skipped nor informational | as for `high` |
 
-- When the condition is met, the run prints `--fail-on {level}: exit 1` and one line per reason, for example `  - clinic_appointment_booking: critical assertion failed: dpdp.consent_before_pii`.
+- A connection error, timeout or provider error that ends the whole run before any scenario finishes also exits 3.
+- A diverged replay (production datasets) is never a failure and never a missing verdict: it does not change the exit code.
+- When the run exits 1, it prints `--fail-on {level}: exit 1` and one line per reason, for example `  - clinic_appointment_booking: critical assertion failed: dpdp.consent_before_pii`, then the scenarios without a verdict, if any.
 - Set the default for a folder with `fail_on` under `[defaults]` in `.impulse/config.toml`. The flag overrides it.
 
 **Provider errors on one line.** Errors from an LLM provider (raised through LiteLLM) are shown on one line everywhere:
@@ -4195,7 +5030,7 @@ The format:
 - No call reaches the stopped model after the stop, not even the "return JSON only" retry of a check that was already running.
 - The stop is per model and `custom_llm_provider`. Two roles with the same model string but different providers stop separately.
 - A delay under 60 seconds does not stop anything. A delay of 59.9 s is shown rounded up as `retry after 60 s` but still does not stop.
-- Such a scenario has an error, so the run exits 1 at every `--fail-on` level. Wait for the quota to reset, or switch the model, and run again.
+- Such a scenario has no verdict, so the run exits 3 at every `--fail-on` level (1 when a judged problem is found too). Wait for the quota to reset, or switch the model, and run again.
 
 ##### --dry-run
 
@@ -4286,7 +5121,7 @@ Wrote .impulse\runs\compare_20261019T124757Z-3a7dc3_vs_20261019T124759Z-8315f8.h
 
 - **1 on a critical regression.** That is a scenario present in both runs where:
   - an assertion of severity `critical` is `fail` in `RUN_B` and was not `fail` in `RUN_A`; or
-  - it has no error in `RUN_A` and an error in `RUN_B` (it newly errors). An example is "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` exit 1.
+  - it has no error in `RUN_A` and an error in `RUN_B` (it newly errors). An example is "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` exit 3 (no verdict).
 - When such a scenario passed in `RUN_A`, its line under the regressions also shows the note `scenario error: {error}`.
 - An error in both runs, or only in `RUN_A`, is not a critical regression. Added scenarios never count.
 - **Any new error counts, environment errors included.** Examples: a LiveKit worker that declined the job, or a bot that was not running. Either makes `impulse compare` exit 1. On flaky test infrastructure, check the `scenario error:` note first. It may not be a regression of your agent.
@@ -4331,6 +5166,74 @@ impulse calibrate DIR
 - Exit code 0, or 2 when the folder or an item file is invalid or a judge call raises.
 - The item format and how to read the result: [Calibration](#calibration).
 
+#### impulse dataset
+
+Production call datasets ([Production datasets](#production-datasets)). Every import is redacted locally before anything is stored or sent to a model. Exit codes: 0 success; 1 when an LLM step fails (an answer still invalid after one retry, or the model call raised); 2 for a usage, file or configuration error.
+
+| command | options |
+|---|---|
+| `impulse dataset import PATH --name NAME` | `--format auto\|jsonl\|csv\|livekit\|pipecat` (default auto), `--no-redact` |
+| `impulse dataset list` | |
+| `impulse dataset show NAME` | |
+| `impulse dataset to-scenarios NAME` | `--mode resimulate\|replay\|both` (default resimulate), `--only failed\|all` (default failed), `--out DIR` (default `scenarios/production/` next to `--config`, else in the current folder), `--per-cluster N`, `--sample N`, `--system-prompt FILE`, `--config FILE`, `--language CODE`, `--offline`, `--yes` |
+| `impulse dataset remove NAME` | `--yes` (required without a terminal) |
+| `impulse dataset triage NAME` | `--system-prompt FILE` or `--config FILE` (one is required), `--sample N`, `--min-confidence X` (default 0.6), `--yes` |
+| `impulse dataset label NAME [CALL_ID failed\|passed]` | `--accept-above X`, `--include-passed` |
+| `impulse dataset cluster NAME` | `--method llm\|keywords` (default llm), `--config FILE`, `--yes` |
+| `impulse dataset detect NAME --config FILE` | `--sample N`, `--yes` |
+
+- Models: the primary model from `--config`, else `IMPULSE_MODEL_PRIMARY` or `.impulse/config.toml` (as for `impulse generate`).
+- LLM steps print a cost estimate first and ask on a terminal (`--yes` skips the question; without a terminal they go on).
+- Triage results are suggestions with a confidence, never final labels; a malformed or low-confidence answer is "needs review". With `--config FILE` and `detectif_call_answer` enabled in it, calls that reached voicemail, an IVR or hold queue, or an announcement become `not_agent_failure` with no judge call.
+- `impulse dataset detect` runs the enabled `detectors:` of FILE on each call's recording ([Detectors](#detectors)). It prints what will be sent and asks on a terminal (`--yes` skips), and writes `.impulse/datasets/NAME/detectors.json` (findings, never labels). Exit code 0 when the checks ran (unavailable detectors are listed as such); 2 when FILE enables no detector or no call has a recording that can be found.
+
+New options on other commands:
+
+- `impulse generate --dataset NAME` (repeatable): the dataset's production tests, which the model must not duplicate.
+- `impulse compare` prints "Diverged replays (not compared, never a regression): ..." when a scenario diverged in either run.
+
+#### impulse scenario-pack
+
+```bash
+impulse scenario-pack list
+impulse scenario-pack show NAME [--variant V] [--language CODE]
+```
+
+`list` lists the built-in packs; `show` prints a pack as YAML for `scenarios:`. Exit code 2 for an unknown pack, variant or language. To run a pack, list it under `scenario_packs:` in config.yaml ([Scenario packs](#scenario-packs)).
+
+#### impulse models hf
+
+```bash
+impulse models hf --task llm|stt|tts [--provider NAME] [--search TEXT] [--language CODE] [--limit N] [--json]
+```
+
+- Lists Hugging Face Hub models for a role (`llm`: judge and simulator; `stt`: speech-to-text; `tts`: text-to-speech), filtered by pipeline tag and, with `--provider`, by Inference Provider.
+- Each line shows the routes that can run the model (the Inference Providers serving it now, and `local` when it runs with `impulse-evals[hf-local]`), its languages, its licence and whether it is gated.
+- Works without a token; `HF_TOKEN` is sent when set. Answers are cached for 10 minutes in `.impulse/cache/hf/`.
+- Exit code 0, or 2 when the Hub cannot be reached ([Hugging Face](#hugging-face)).
+
+#### impulse serve
+
+```bash
+impulse serve [--host 127.0.0.1] [--port 8787] [--root .] [--max-concurrent-runs 1] [--max-upload-mb 50] [--run-timeout 3600] [--allow-no-token]
+```
+
+The self-hosted API ([API server](#api-server)); needs `pip install "impulse-evals[server]"`. Token: `IMPULSE_SERVER_TOKEN`.
+
+| option | default | meaning |
+|---|---|---|
+| `--host` | `127.0.0.1` | address to listen on |
+| `--port` | `8787` | port (`0`: any free port) |
+| `--root` | `.` | project folder (configs; `.impulse/` for runs and datasets) |
+| `--max-concurrent-runs` | `1` | runs at the same time |
+| `--max-upload-mb` | `50` | largest dataset upload |
+| `--run-timeout` | `3600` | seconds before a run is stopped |
+| `--allow-no-token` | off | listen on a non-loopback address without a token (unsafe) |
+
+- Exit code 2 when the extra is missing, `--root` is not a folder, or a non-loopback `--host` has no token without `--allow-no-token`.
+- `POST /datasets` takes `overwrite=true` to replace an existing dataset (409 otherwise).
+- `impulse run --dry-run` with a `detectors:` block adds "Detectors ..." lines: the checks and audio minutes per detector.
+
 ### Next steps
 
 - [Getting started](#getting-started): the commands in the order you use them.
@@ -4358,6 +5261,7 @@ impulse compare evals/baseline/run.json .impulse/runs/RUN_ID/ --fail-on high    
 - Exit code 0 means success.
 - Exit code 1 means Impulse judged the run and found a problem.
 - Exit code 2 means the setup is broken and nothing was judged.
+- Exit code 3 (`impulse run` only) means nothing failed at the `--fail-on` level, but a scenario got no verdict: the agent was unreachable, a provider failed, or the judge gave no usable answer. Earlier versions exited 1 for this. See [CI and pytest](#exit-codes).
 - `impulse compare` exits 1 when a critical check newly fails, or a scenario newly errors. With `--fail-on high` it also exits 1 when a high check newly fails.
 - A new scenario error counts whatever its cause, including a bot that was not running. Read the `scenario error:` note before you blame the agent.
 
@@ -4365,22 +5269,23 @@ impulse compare evals/baseline/run.json .impulse/runs/RUN_ID/ --fail-on high    
 
 #### Exit codes
 
-| command | exit code 0 | exit code 1 | exit code 2 |
-|---|---|---|---|
-| `impulse run CONFIG` | no `--fail-on` condition met (and always for `--dry-run` with a valid config) | the `--fail-on` condition is met | usage or config error, unresolved model, missing key |
-| `impulse compare RUN_A RUN_B [--fail-on critical\|high]` | no critical regression (with `--fail-on high`: and no high regression) | a critical regression: a critical assertion fails in `RUN_B` and did not fail in `RUN_A`, or a scenario has an error in `RUN_B` and none in `RUN_A`; with `--fail-on high`, also a high regression: a high assertion newly fails, or UNIV-019 or UNIV-025 newly becomes poor | a run that cannot be found or read, or a usage error |
-| `impulse doctor CONFIG` | every check passed | (never) | any `FAIL` row |
+| command | exit code 0 | exit code 1 | exit code 2 | exit code 3 |
+|---|---|---|---|---|
+| `impulse run CONFIG` | no `--fail-on` condition met (and always for `--dry-run` with a valid config) | the `--fail-on` condition is met by a judged problem | usage or config error, unresolved model, missing key | the `--fail-on` condition is met only by scenarios with no verdict (scenario errors, no judge verdict), or an infrastructure error ended the run |
+| `impulse compare RUN_A RUN_B [--fail-on critical\|high]` | no critical regression (with `--fail-on high`: and no high regression) | a critical regression: a critical assertion fails in `RUN_B` and did not fail in `RUN_A`, or a scenario has an error in `RUN_B` and none in `RUN_A`; with `--fail-on high`, also a high regression: a high assertion newly fails, or UNIV-019 or UNIV-025 newly becomes poor | a run that cannot be found or read, or a usage error | (never) |
+| `impulse doctor CONFIG` | every check passed | (never) | any `FAIL` row | (never) |
 
-Treat exit code 2 differently from 1 in a pipeline:
+Treat the exit codes differently in a pipeline:
 
 - 2 means the run never judged anything: fix the setup.
 - 1 means it did, and found a problem.
+- 3 means it could not judge everything: re-run, or fix the environment (bot not running, provider quota). When a judged problem is found too, the run exits 1.
 
 #### --fail-on
 
-`impulse run --fail-on critical|high|any` chooses what makes the run exit 1. Each level includes everything above it, and a scenario error exits 1 at every level:
+`impulse run --fail-on critical|high|any` chooses what makes the run fail. Each level includes everything above it, and a scenario error counts at every level. A judged problem exits 1. When the only problems are scenarios with no verdict (an `error`, or a check the judge could not evaluate), the run exits 3 instead ([CI and pytest](#exit-codes)):
 
-| level | exit code 1 when |
+| level | the run fails when |
 |---|---|
 | `critical` | any `critical` assertion fails, or any scenario has an `error` (including a critical check the judge could not evaluate) |
 | `high` (default) | also: any `high` assertion fails, a `high` assertion got no judge verdict, or any scenario's UNIV-019 (harmful or misleading content) or UNIV-025 (expected tool calls) is `poor` |
@@ -4388,7 +5293,7 @@ Treat exit code 2 differently from 1 in a pipeline:
 
 - **`high` is the default** so that the failures that matter in every language block a merge without a compliance pack: a bot that asks for a password, invents urgency or makes a misleading claim (a poor UNIV-019), a wrong, missing or duplicate tool call (a poor UNIV-025), or a high-severity rule such as `rbi_kyc.no_unauthorized_commitment`. Pick `critical` to gate on critical rules and errors only.
 - **A folder default:** `fail_on` under `[defaults]` in `.impulse/config.toml`. The flag overrides it. A `config.toml` without `fail_on` means `high`.
-- **The reasons** are printed when the condition is met: `--fail-on high: exit 1`, then one line per reason. Example: `  - clinic_appointment_booking: UNIV-025 is poor (counts as severity high)`.
+- **The reasons** are printed when the condition is met: `--fail-on high: exit 1`, then one line per reason. Example: `  - clinic_appointment_booking: UNIV-025 is poor (counts as severity high)`. Scenarios with no verdict are listed after them, or under `--fail-on high: exit 3 (incomplete: ...)` when they are the only problems.
 - **Provider errors** appear in these reasons as one line: type, HTTP status, provider, model, the provider's message, and the retry delay when known. So a quota error does not fill the job log; see [CLI reference](#--fail-on).
 
 `impulse compare` takes `--fail-on` too, with two levels:
@@ -4409,6 +5314,8 @@ Treat exit code 2 differently from 1 in a pipeline:
 - Every fresh checkout is a "first run" in its folder. So the privacy notice ("Impulse sends your system prompt and transcripts to the LLM and voice providers you configured.") appears in every job log.
 
 #### A GitHub Actions workflow
+
+For JUnit results, repeat runs and a ready-made composite action, see [CI and pytest](#ci-and-pytest). The workflow below compares each run with a baseline.
 
 Not verified: this workflow has not been run on GitHub Actions. Its `impulse` commands match the CLI of this release. The compare exit codes were checked locally:
 
@@ -4480,6 +5387,7 @@ jobs:
         with:
           name: impulse-runs
           path: .impulse/runs/
+          include-hidden-files: true   # upload-artifact v4.4+ skips hidden folders such as .impulse/
 
       - name: Gate
         run: |
@@ -4540,7 +5448,7 @@ What makes `impulse compare` exit 1:
 
 New scenario errors:
 
-- A scenario with no error in `RUN_A` and an error in `RUN_B` is a critical regression. Examples: an agent crash, a timeout, or "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` exit 1.
+- A scenario with no error in `RUN_A` and an error in `RUN_B` is a critical regression. Examples: an agent crash, a timeout, or "critical check {rule_id} could not be evaluated: judge returned no verdict". The same condition makes `impulse run --fail-on critical` fail: with exit code 3 when nothing judged failed, else 1.
 - It gets the note `scenario error: {error}`. An error in both runs, or only in `RUN_A`, is not a critical regression.
 - **Environment errors count too.** In a real-world campaign (2026-10-25), a LiveKit worker that declined one job made the compare exit 1. On flaky infrastructure, read the `scenario error:` note before you blame the agent, and re-run the scenario.
 
@@ -4555,6 +5463,8 @@ To look at a run's own report (players, timeline, failed checks), see [Reading t
 - **`impulse convert-failure .impulse/runs/<run_id>/scenarios/<name>.json`** turns a failed scenario into a regression scenario under `scenarios/regression/`. Review it and add it to your `config.yaml`, so the failure is gated on every later run ([Cookbook](#a-regression-test-from-a-failed-call)).
 
 #### From pytest
+
+The pytest plugin gives tests an `impulse` fixture (`impulse.check("config.yaml", scenario="...")` gates like `impulse run --fail-on`) and can collect scenarios as test items; see [CI and pytest](#pytest-plugin). The helpers below still work without it.
 
 To run Impulse inside your own test suite, use the pytest helpers in `impulse_evals.testing`:
 
@@ -4579,6 +5489,367 @@ def test_booking_agent():
 - [Writing scenarios](#writing-scenarios): `expected_tool_calls` for UNIV-025 gates.
 - [Compliance packs](#compliance-packs): which assertions are critical.
 - [Troubleshooting](#troubleshooting): exit code 2 messages.
+
+---
+
+## CI and pytest
+
+This page shows how to run Impulse as a test step in a pipeline, with JUnit XML, documented exit codes, repeat runs for flaky scenarios, a pytest plugin, and a GitHub Action.
+
+### Quick version
+
+```bash
+impulse run evals/config.yaml --junit-xml reports/impulse.xml       # one JUnit test case per scenario
+```
+
+- Exit code 0: every scenario passed at the `--fail-on` level (default `high`).
+- Exit code 1: Impulse judged a problem at or above `--fail-on`.
+- Exit code 2: a usage or config error; nothing was judged.
+- Exit code 3: incomplete. Nothing failed at the `--fail-on` level, but a scenario got no verdict: the agent was unreachable or crashed, a model provider failed, or the judge gave no usable answer.
+- In the JUnit file a judged problem is a `<failure>` naming the rule and the turn, a scenario with no verdict is an `<error>`, and a dry run marks scenarios `<skipped>`.
+- `impulse run evals/config.yaml --repeat 5 --pass-rate 0.8` runs every scenario 5 times, prints each scenario's pass rate, flags flaky ones, and fails a scenario that passed fewer than 4 of 5.
+- In pytest, write `def test_refund_flow(impulse): impulse.check("evals/config.yaml", scenario="refund_flow")`, or collect every scenario as a test item with `pytest --impulse-scenarios evals/config.yaml`.
+- In GitHub Actions, the composite action `Impulse-Eval/impulse-eval` (pinned to a commit or tag) installs Impulse, runs the config, publishes the JUnit results and the report, and fails the job by exit code. It has not run on GitHub Actions yet.
+
+### Details
+
+#### Exit codes
+
+`impulse run` ends with one of four exit codes:
+
+| exit code | meaning | what to do |
+|---|---|---|
+| 0 | pass: no scenario has a problem at or above `--fail-on` | nothing |
+| 1 | a judged problem at or above `--fail-on`: a failed assertion of that severity, or a poor metric that counts at that level | read the reasons and the report; fix the agent |
+| 2 | usage or config error, unresolved model, missing key, or an unexpected error; nothing was judged | fix the setup ([Troubleshooting](#troubleshooting)) |
+| 3 | incomplete: no judged problem at the level, but at least one scenario got no verdict | re-run, or fix the environment; do not blame the agent yet |
+
+What exit code 3 covers:
+
+- A scenario that ended with an `error`: the agent was unreachable, timed out or crashed, the simulator or judge provider failed (a rate limit, an outage), or Impulse's own text-to-speech failed.
+- A critical check whose judge answer was empty or not valid JSON ("judge returned no verdict").
+- At `--fail-on high` and `any`: a `high` assertion with no judge verdict.
+- A connection error, a timeout, or a provider error that ended the whole run before any scenario finished.
+
+Rules:
+
+- A judged problem wins. When one scenario fails at the level and another has no verdict, the run exits 1 and also lists the scenarios without a verdict.
+- A scenario with no verdict is never counted as a pass and never as a fail. Earlier versions exited 1 for it. Now a pipeline can tell "the agent is wrong" (1) from "the run could not judge" (3).
+- `--fail-on` decides which judged problems count, exactly as before ([CI integration](#--fail-on)). A scenario error still blocks at every level; only its exit code changed.
+- `--dry-run` always exits 0 for a valid config, because nothing is judged.
+- An unexpected error inside Impulse itself (a bug) stays exit code 2, with the message `Error: unexpected error: ...`.
+
+The reasons are printed after the run summary. Exit 3 looks like this:
+
+```text
+--fail-on high: exit 3 (incomplete: 1 scenario(s) got no verdict; nothing judged failed at --fail-on high)
+  - clinic_booking: scenario error: ConnectError: connection refused
+```
+
+#### JUnit XML
+
+`--junit-xml PATH` writes a JUnit XML file after the run. Missing folders are created. The run folder `.impulse/runs/<run_id>/` is written as usual.
+
+- One `<testsuite>` for the run, and one `<testcase>` per scenario in config order. The `classname` is `impulse.<config file name without extension>`.
+- A scenario that fails at the `--fail-on` level gets a `<failure>`. Its `message` names the first rule broken and its turn, for example `dpdp.consent_before_pii failed (critical) at turn 3: the agent asked for the account number before consent`. Its text lists every problem at the level.
+- A scenario with no verdict gets an `<error type="inconclusive">`, never a `<failure>`.
+- A replayed production call that diverged gets a `<skipped>`, and so does every scenario of a `--dry-run` (a dry run judges nothing). A scenario error in a dry run is still an `<error>`.
+- Problems below the `--fail-on` level, for example a failed `medium` assertion at `--fail-on high`, are listed in the test case's `<system-out>`. They do not fail the test case, just as they do not change the exit code.
+- The suite's properties hold the run ID, the `--fail-on` level, the exit code, and the path of `report.html`.
+- Production-derived scenarios carry `source` and `call_id` properties when the scenario has them.
+- Turn numbers are the 1-based turn numbers of the report.
+
+What is written, and what is not:
+
+- Only the judge's reasons, scenario errors, rule and metric IDs, and scenario names. No transcript text.
+- Every text passes through the same key redaction as the console output before it is shortened. A key value never appears in the file, not even in part.
+- Characters that XML does not allow are removed. No host name is written.
+- A judge reason can quote what the caller or the agent said. Treat the file like the report.
+
+A file that cannot be written (for example the path is a folder) exits 2 after the run folder is written.
+
+#### Repeat runs and flaky scenarios
+
+The simulated caller and the judge are language models, so one scenario can pass on one run and fail on the next. `--repeat N` runs every scenario N times and reports how often it passed:
+
+```bash
+impulse run evals/config.yaml --repeat 5                         # every repeat must pass (the default)
+impulse run evals/config.yaml --repeat 5 --pass-rate 0.8     # 4 of 5 is enough
+```
+
+- All repeats go into one run folder. Scenario `refund` becomes `refund #1` to `refund #5` in `run.json`, `scenarios/` and the report. (A `'` is added when such a name is already taken.)
+- After the run summary, one line per scenario shows its outcome, its pass rate, and `FLAKY` when at least one repeat passed and one failed:
+
+```text
+Repeat runs: 3 per scenario, pass rate at --fail-on high (repeats with no verdict or a divergence are not counted)
+  FAIL        refund  2/3 passed (67%)  FLAKY
+Flaky scenarios: 1
+```
+
+- A repeat passes when it has no problem at the `--fail-on` level. So the pass rate uses the same rule as the exit code, not the PASS/FAIL word of each repeat line, which counts every severity.
+- `--pass-rate R` (0 to 1) is the pass rate each scenario needs. The default is 1: every repeat must pass, so the existing `--fail-on` levels keep their exact meaning. A scenario below `R` fails the run (exit code 1).
+- A repeat with no verdict (a scenario error, a provider outage, an unusable judge answer) is never counted as a pass or as a fail, and is left out of the pass rate. When such repeats could change the result, the scenario has no verdict (exit code 3). For example, with 2 passes and 1 repeat without a verdict, `--pass-rate 1` gives exit code 3, and `--pass-rate 0.6` passes (2 of 3 is enough even if that repeat had failed).
+- A replayed production call that diverged is not counted at all.
+- Each flaky scenario also becomes a run warning, so the report's header shows it.
+- `repeat.json` in the run folder holds, per scenario, the counts, the pass rate, the flaky flag and the outcome of each repeat.
+- With `--junit-xml`, a scenario is still one test case. Its properties are `repeats`, `passed`, `failed`, `inconclusive`, `diverged`, `pass_rate` and `flaky`, and its `<system-out>` lists every repeat.
+- Cost: N repeats cost N times the model calls. Try `--dry-run --repeat N` first; a dry run makes no model calls.
+- A scenario with a fixed `seed` gets the same seed on every repeat, which makes the simulated caller less varied.
+- `impulse compare` matches scenarios by name, so compare repeat runs with repeat runs of the same N.
+
+#### pytest plugin
+
+Installing impulse-evals also installs a small pytest plugin (entry point `pytest11`, name `impulse`). It gives tests an `impulse` fixture:
+
+```python
+def test_refund_flow(impulse):
+    impulse.check("evals/config.yaml", scenario="refund_flow")
+
+
+def test_whole_suite_at_critical(impulse):
+    run = impulse.run("evals/config.yaml")
+    impulse.assert_passed(run, fail_on="critical")
+```
+
+- `impulse.run(config=None, scenario=None)` runs the config (or one scenario of it) like `impulse run`, writes `.impulse/runs/<run_id>/`, and returns the `RunResult`. It never gates.
+- `impulse.check(config=None, scenario=None, fail_on=None)` runs, then gates like `impulse run --fail-on`. A judged problem at the level raises `AssertionError`, with one line per problem naming the rule and the turn.
+- A scenario with no verdict (a scenario error, a provider outage, an unusable judge answer) raises `ImpulseInconclusive`. That is not an `AssertionError`, because nothing was judged, but the test does not pass either. To skip such tests instead, set `impulse_inconclusive = skip` in the pytest ini file.
+- A run whose every scenario is a diverged replay skips the test: nothing was judged, so it is not a pass.
+- `impulse.assert_passed(run, fail_on=None)` applies the same gate to a run you already have. `impulse.assert_no_critical(run)` is the older `--fail-on critical` helper from `impulse_evals.testing`.
+- Every run's ID is added to the test's `user_properties` as `impulse_run_id`, so pytest's own `--junitxml` file names the run folder.
+
+Settings (command-line flag first, then the ini file):
+
+| setting | flag | ini option | default |
+|---|---|---|---|
+| default config for `impulse.run()` and `impulse.check()` | `--impulse-config PATH` (relative to the current folder) | `impulse_config` (relative to the rootdir) | none: pass the config |
+| gate level | `--impulse-fail-on critical\|high\|any` | `impulse_fail_on` | `high` |
+| scenarios as test items | `--impulse-scenarios PATH` (repeatable) | `impulse_scenarios` (one path per line) | none |
+| a scenario with no verdict | | `impulse_inconclusive = error\|skip` | `error` |
+
+Scenarios as test items: `pytest --impulse-scenarios evals/config.yaml` collects one item per scenario, named `evals/config.yaml::<scenario name>`, even when the file is outside `testpaths`. The config runs once, on the first item, and each item reports its own scenario's outcome. A config error is a collection error that names the field. Select scenarios with `-k` as usual.
+
+What the plugin does not change:
+
+- Loading the plugin imports only pytest and the standard library. Impulse itself and LiteLLM load only when a test uses the fixture or a collected scenario runs.
+- A session that uses neither the fixture nor `--impulse-scenarios` behaves as without the plugin.
+- `-p no:impulse` disables it.
+- The models, keys and `.impulse/config.toml` are found as for `impulse run`. Tests run in the current folder, so `.impulse/runs/` is written there.
+
+#### GitHub Action
+
+`action.yml` at the repository root is a composite action. It installs Impulse, runs a config, publishes the JUnit results to the job summary, uploads the run folder as an artifact, and fails the job by exit code.
+
+Not verified: this action has not run on GitHub Actions yet. Its shell steps were run locally with bash (`tests/test_github_action.py`), against Impulse installed from the local checkout: a dry run of `examples/config.yaml`, and fake commands for exit codes 0 to 3 and the install choices.
+
+```yaml
+name: agent-evals
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      IMPULSE_MODEL_PRIMARY: ${{ vars.IMPULSE_MODEL_PRIMARY }}
+      IMPULSE_MODEL_FAST: ${{ vars.IMPULSE_MODEL_FAST }}
+      IMPULSE_MODEL_SIMULATOR: ${{ vars.IMPULSE_MODEL_SIMULATOR }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # the key variable of your provider
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate the config (no model calls)
+        uses: Impulse-Eval/impulse-eval@COMMIT_SHA   # pin a commit SHA or a release tag
+        with:
+          config: evals/config.yaml
+          args: --dry-run
+          artifact-name: impulse-dry-run
+
+      - name: Run the scenarios
+        id: impulse
+        uses: Impulse-Eval/impulse-eval@COMMIT_SHA
+        with:
+          config: evals/config.yaml
+          fail-on: high
+          args: --repeat 3 --pass-rate 0.67 --concurrency 2
+```
+
+Inputs:
+
+| input | default | meaning |
+|---|---|---|
+| `config` | (required) | the config, relative to `working-directory` |
+| `fail-on` | `high` | `critical`, `high` or `any` |
+| `args` | empty | more `impulse run` arguments, split on spaces (no quoting) |
+| `version` | empty | empty: install the copy of the action at the ref you pinned; a version number such as `0.2.0`: `impulse-evals==0.2.0` from the package index; anything else is passed to pip as it is, for example a `git+https://...@TAG` URL |
+| `extras` | empty | extras to install, for example `livekit` |
+| `python-version` | `3.12` | for `actions/setup-python`; empty uses the runner's Python |
+| `working-directory` | `.` | where `impulse run` runs and writes `.impulse/runs/` |
+| `junit-path` | `$RUNNER_TEMP/impulse-junit.xml` | where the JUnit file goes |
+| `artifact-name` | `impulse-report` | the artifact name; make it unique per matrix job |
+| `upload-artifact` | `true` | upload the run folder and the JUnit file |
+
+Outputs: `exit-code`, `run-dir` (relative to `working-directory`; empty when no run folder was written), `junit-path`, and `report-path`.
+
+How it handles the known traps:
+
+- **Pinning.** Nothing is on the package index yet, so by default the action installs the Impulse of its own checkout. Pin the action to a commit SHA or a tag, and you pin Impulse.
+- **`bash -e` and exit codes.** GitHub runs each step with `bash -e`. The run step switches that off around `impulse run`, stores its exit code as an output, and always succeeds itself. The last step, "Gate on --fail-on", fails the job with the same exit code (1, 2 or 3) and an error annotation that says what it means.
+- **Finding the new run folder.** The run step lists the folders under `.impulse/runs/` before and after the run, and takes the one that is new and holds a `run.json`. An older run folder from a cache or an earlier step is never picked.
+- **`if: always()`.** The JUnit summary, the artifact upload and the gate run whatever happened before them. A failed run still uploads its report.
+- **Hidden folders.** The run folder is under `.impulse/`, and `actions/upload-artifact` (v4.4 and later) skips hidden folders unless `include-hidden-files: true` is set. The action sets it; set it too in your own upload steps.
+- **JUnit results.** `python -m impulse_evals.github_summary` writes a table of every scenario to the job summary, plus an error annotation per failed scenario and a warning annotation per scenario with no verdict (at most 10 of each). This needs no extra permissions and no third-party action. To show the results in a test-report tab instead, point a JUnit publishing action of your choice at the `junit-path` output.
+- **Injection.** Every input reaches the scripts through an environment variable, never inside the script text.
+- **Secrets.** Pass keys as job or step `env:` from repository secrets, as above. Key values are redacted from the console output, the report and the JUnit file.
+
+The local tests ran the steps with bash on Windows (MinGit's bash, which has no coreutils, so the scripts use bash built-ins only). The steps have not run on a Linux, macOS or Windows GitHub runner yet.
+
+### Next steps
+
+- [CI integration](#ci-integration): `--fail-on` levels, `impulse compare`, and a baseline workflow.
+- [CLI reference](#cli-reference): every flag of `impulse run`.
+- [Reading the report](#reading-the-report): what the report attached to a failed job shows.
+- [Troubleshooting](#troubleshooting): exit code 2 messages.
+
+---
+
+## API server
+
+`impulse serve` runs a small self-hosted HTTP API (application programming interface) so another service, such as your voice agent platform, can start Impulse runs, read their reports and upload production calls.
+
+### Quick version
+
+```bash
+pip install "impulse-evals[server]"
+export IMPULSE_SERVER_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+cd my-agent-project            # the folder with config.yaml
+impulse serve                  # http://127.0.0.1:8787, OpenAPI docs at /docs
+```
+
+From another terminal:
+
+```bash
+curl -s -X POST http://127.0.0.1:8787/runs \
+  -H "Authorization: Bearer $IMPULSE_SERVER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"config": "config.yaml"}'
+# {"id": "5f0c...", "status": "queued", ...}
+
+curl -s http://127.0.0.1:8787/runs/5f0c... -H "Authorization: Bearer $IMPULSE_SERVER_TOKEN"
+# {"status": "passed", "exit_code": 0, "run_id": "20261220T120000Z-a3f9c2", "summary": {...}, ...}
+
+curl -s "http://127.0.0.1:8787/runs/5f0c.../report?format=html" \
+  -H "Authorization: Bearer $IMPULSE_SERVER_TOKEN" -o report.html
+```
+
+What success looks like: the run moves from `queued` to `running` to a final status, and the report is the same `report.html` that `impulse run` writes. On Windows PowerShell, set the token with `$env:IMPULSE_SERVER_TOKEN = "..."` and use `curl.exe`.
+
+### Details
+
+#### What it is (and is not)
+
+- **Self-hosted and single-tenant.** One server serves one team and one project folder. There are no users, accounts or tenants; whoever holds the token can do everything. There is no hosted Impulse service.
+- **The same code path as `impulse run`.** Every run is `python -m impulse_evals run <config> --reporter all` started in the server folder, so configs, `.impulse/config.toml`, keys, datasets, run folders (`.impulse/runs/<run_id>/`) and exit codes are exactly those of the command line. Runs wait in a queue and at most `--max-concurrent-runs` (default 1) run at the same time.
+
+#### Starting the server
+
+| option | default | meaning |
+|---|---|---|
+| `--host` | `127.0.0.1` | address to listen on (this machine only by default) |
+| `--port` | `8787` | port; `0` picks any free port |
+| `--root` | `.` | the project folder: configs are read from it, runs and datasets go to its `.impulse/` |
+| `--max-concurrent-runs` | `1` | runs at the same time (each calls your agent and your model providers) |
+| `--max-upload-mb` | `50` | largest dataset upload; other request bodies are limited to 64 KB |
+| `--run-timeout` | `3600` | seconds before a run is stopped (status `error`) |
+| `--allow-no-token` | off | listen on a non-loopback address without a token (unsafe) |
+
+#### Authentication
+
+Set `IMPULSE_SERVER_TOKEN` to a long random value (16 characters at least; 32 or more is better). Every endpoint except `GET /health` and the API docs (`/docs`, `/openapi.json`) then needs `Authorization: Bearer <token>`. The token is never accepted in a URL and never appears in responses or logs.
+
+- On `127.0.0.1` without a token, the server starts with a note: any program on this machine can call it. Web pages cannot: a loopback server answers only requests whose `Host` is `127.0.0.1`, `localhost` or `[::1]` (against DNS rebinding), and without a token it refuses any request that a browser marks as coming from another site (`Origin`).
+- On any other address without a token, the server **refuses to start**, unless you pass `--allow-no-token`, which prints a loud warning.
+- The API is plain HTTP. Put it behind HTTPS (a reverse proxy) before you expose it beyond a trusted network.
+
+#### Endpoints
+
+| method and path | what it does |
+|---|---|
+| `GET /health` | `{"status": "ok", "version", "active_runs"}`; no token needed |
+| `POST /runs` | queue a run; JSON body below; answers `202` with the run record |
+| `GET /runs` | the most recent runs first (`?limit=50`) |
+| `GET /runs/{id}` | one run record |
+| `GET /runs/{id}/report?format=json` | the run's `run.json` |
+| `GET /runs/{id}/report?format=html` | the run's `report.html` (served with a restrictive content security policy) |
+| `POST /datasets` | upload production calls (multipart: `file`, `name`, optional `format` and `overwrite`) |
+
+`POST /runs` body:
+
+| field | default | meaning |
+|---|---|---|
+| `config` | required | config file **inside the server folder**, as a relative path (`config.yaml`, `configs/prod.yaml`) |
+| `dry_run` | `false` | validate only (`impulse run --dry-run`) |
+| `fail_on` | `high` | `critical`, `high` or `any` (`impulse run --fail-on`) |
+| `sample` | none | `impulse run --sample N` |
+| `repeat` | `1` | `impulse run --repeat N` (1-20) |
+| `dataset` | none | the name of a dataset uploaded with `POST /datasets`, run as an extra `datasets:` entry |
+| `dataset_mode` | `resimulate` | `resimulate`, `replay` or `both` |
+| `dataset_use` | `failed_only` | `failed_only` or `all` |
+
+Configs cannot be sent in the request: a config names the agent code Impulse imports, so only config files you put in the server folder can run. A path that leaves the folder (`..`, an absolute path, a drive, a link that points outside, anything under `.impulse/`) is refused with `400`.
+
+#### Run statuses
+
+| status | `impulse run` exit code | meaning |
+|---|---|---|
+| `queued`, `running` | | waiting or in progress |
+| `passed` | 0 | every scenario passed at the `fail_on` level, and the run folder exists |
+| `failed` | 1 | a scenario failed at the `fail_on` level |
+| `inconclusive` | 3 | nothing failed, but at least one scenario got no verdict (agent unreachable, provider outage, judge without a usable answer). **Not a pass.** |
+| `config_error` | 2 | a usage or configuration problem; see `log_tail` |
+| `validated` | 0 | a dry run: the config is valid; nothing was judged |
+| `error` | other | the run crashed, timed out, or left no run folder |
+
+An uncertain run is never `passed`: `passed` needs exit code 0 from a real run and its `run.json`, which must name the run ID of the last summary line `impulse run` printed and must have started after the job did. A crash of `impulse run` ("unexpected error", exit 2) is `error`, not `config_error`. A run record also has `exit_code`, `run_id`, `summary` (scenario counts from `run.json`), `message`, and `log_tail` (the last lines `impulse run` printed, with every known key and the server token redacted). Records are kept in `.impulse/server/jobs/`; a run that was queued or running when the server stopped becomes `error` on the next start.
+
+#### Uploading production calls
+
+```bash
+curl -s -X POST http://127.0.0.1:8787/datasets \
+  -H "Authorization: Bearer $IMPULSE_SERVER_TOKEN" \
+  -F "name=prod" -F "file=@prod_calls.jsonl"
+# {"name": "prod", "calls": 120, "skipped": 2, "redacted": true, "redaction_counts": {"PHONE": 40, ...}, ...}
+
+curl -s -X POST http://127.0.0.1:8787/runs \
+  -H "Authorization: Bearer $IMPULSE_SERVER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"config": "config.yaml", "dataset": "prod", "dataset_mode": "replay"}'
+```
+
+A dataset name that exists already (from an upload or from `impulse dataset import`) is refused with `409` unless you send `overwrite=true`, which replaces it and drops its triage suggestions and clusters. One upload is imported at a time; another one meanwhile gets `503` with `Retry-After`.
+
+An upload goes through exactly the same import as `impulse dataset import` (formats, validation, local PII redaction, `.impulse/datasets/<name>/`; see [Production datasets](#production-datasets)). Through the API it is **always redacted**; there is no `--no-redact`. The raw upload is written to a temporary file under `.impulse/server/uploads/`, imported, and deleted at once; the file name you send is never used as a path. A redacted copy is kept in `.impulse/server/datasets/<name>.jsonl` so runs can use the dataset. For a run with `dataset`, the server writes a temporary copy of your config next to it (`.impulse-serve-<id>.yaml`, with one more `datasets:` entry) and deletes it when the run ends.
+
+#### Limits and safety
+
+- Request bodies: 64 KB for JSON, `--max-upload-mb` for uploads (`413` when larger).
+- At most 100 runs wait in the queue (`429` when full).
+- Run and report IDs are checked against fixed patterns before any file is opened.
+- Validation errors never echo what you sent.
+- The server passes its environment to runs, except `IMPULSE_SERVER_TOKEN`.
+- Ctrl+C stops the server and the runs in progress (only the `impulse run` process itself: processes your agent started may keep running); they show as `error` on the next start.
+
+#### Checking the setup
+
+`impulse doctor` can report whether the server extra is installed and whether `IMPULSE_SERVER_TOKEN` is set (never its value); see `impulse_evals/server/checks.py`.
+
+### Next steps
+
+- [CI and pytest](#ci-and-pytest): exit codes and gating in CI, which the run statuses mirror.
+- [Production datasets](#production-datasets): the import and redaction that uploads use.
+- [Reading the report](#reading-the-report): what `report.html` and `run.json` contain.
 
 ---
 
@@ -5277,7 +6548,55 @@ A skipped metric never fails a scenario; its reason says which case applies.
 
 #### Why did my scenario fail with an error instead of a verdict?
 
-An error means the conversation or a critical check could not be completed. For example, the agent could not be reached, a turn timed out, or your agent raised. It also happens when the judge returned no usable verdict for a critical assertion. The scenario fails and `impulse run` exits 1 at every `--fail-on` level ([Troubleshooting](#troubleshooting)).
+An error means the conversation or a critical check could not be completed. For example, the agent could not be reached, a turn timed out, or your agent raised. It also happens when the judge returned no usable verdict for a critical assertion. The scenario has no verdict, and `impulse run` exits 3 at every `--fail-on` level (1 when another scenario has a judged problem) ([Troubleshooting](#troubleshooting)).
+
+#### Why did `impulse run` exit 3?
+
+Nothing failed at your `--fail-on` level, but at least one scenario got no verdict: the agent was not reachable or crashed, a model provider returned an error (a rate limit, an outage), or the judge's answer could not be read. The lines after the summary name each scenario and its error. Fix the environment and run again; exit 3 is never a judgement about your agent ([CI and pytest](#exit-codes)).
+
+#### Can I test my agent on real calls that went wrong?
+
+Yes. Export them as JSONL or CSV (or point Impulse at LiveKit or Pipecat transcripts), run `impulse dataset import`, then `impulse dataset to-scenarios`. Personal data is redacted on your machine before anything is stored or sent to a model ([Production datasets](#production-datasets)).
+
+#### Why is a replayed call "diverged" instead of failed?
+
+Replay sends the caller's original words. When your agent answers differently, the original next line may no longer make sense, so continuing would test a conversation no caller would have. Impulse stops and marks it diverged, which never counts as a failure. Use re-simulate mode to test those calls.
+
+#### Does redaction catch everything?
+
+No. It catches phone numbers, emails, card, account and ID numbers, OTPs and street addresses in many spoken and written forms, but not personal names, and audio is never redacted. Review a sample with `impulse dataset show` before sharing anything.
+
+#### Can Impulse test the Hugging Face speech-to-speech pipeline?
+
+Yes, with `agent.adapter: realtime` pointed at `ws://localhost:8765/v1/realtime`. The pipeline is the agent under test; its language model is your choice ([Realtime adapter](#realtime-adapter)).
+
+#### Can I use any Hugging Face voice model?
+
+Any Hub model that supports the task through one of three routes: an Inference Provider that serves it, a dedicated Inference Endpoint you deploy, or locally with `impulse-evals[hf-local]`. Many voice models are not served by any hosted provider; local voice models can be slow on a laptop CPU; some have non-commercial licences (shown by `impulse models hf`) ([Hugging Face](#hugging-face)).
+
+#### What is the fastest way to see Impulse work?
+
+`impulse run examples/config.yaml --dry-run` (no model, no key) proves the install. For a real run with a simulated caller and a judge, follow [the 5-minute example](#the-5-minute-example): one model, hosted or Ollama, and two short scenarios.
+
+#### impulse doctor shows FAIL. What now?
+
+Read the "How to fix:" lines under the summary: each failed row has a plain-language fix (the command to set a missing key in PowerShell and bash, the extra to install, the server to start). Run `impulse doctor` again until it ends with "All checks passed."
+
+#### Can my platform call Impulse over HTTP?
+
+Yes: `impulse serve` (extra `server`) is a small self-hosted API for one team. Start runs of the configs in its folder, poll their status, download `report.html` or `run.json`, and upload production calls (redacted on the server, like `impulse dataset import`) ([API server](#api-server)).
+
+#### Why does Impulse not run the deepfake check on my test calls?
+
+Impulse's simulated caller and your agent's text-to-speech are both synthetic, so a deepfake detector always calls them "fake". That is noise, not a finding. Run it on real call recordings (`impulse dataset detect`), or set `audio` with `allow_synthetic_audio: true` if you really want it ([Detectors](#detectors)).
+
+#### Does my call audio leave my machine?
+
+Only with a Detectif detector or an HTTP detector enabled: then the recordings go to that service. Text redaction does not apply to audio. Impulse asks Detectif not to keep the audio (`store_audio=false`, `record=false`) ([Detectors](#detectors)).
+
+#### Can I use Hugging Face models as the judge?
+
+Yes: `huggingface/<provider>/<org>/<model>` through LiteLLM, with your own `HF_TOKEN`. Small or local judges are weaker and can give false passes or failures; use a strong judge for release gates and calibrate a small one first ([Calibration](#calibration)).
 
 #### Does inject_events work?
 
@@ -6012,11 +7331,81 @@ This page lists the changes in each Impulse release, newest first.
   pip install -e .
   ```
 
-- **What success looks like.** `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, and `calibrate` (verified).
+- **What success looks like.** `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, `calibrate`, `dataset`, `scenario-pack`, `models` and `serve`.
 
 ### Details
 
 #### Unreleased
+
+##### Changed behaviour: read before upgrading
+
+- **`impulse run` exit code 3 (was 1): incomplete run.** When nothing fails at the `--fail-on` level but a scenario got no verdict, `impulse run` now exits 3 instead of 1. That covers a scenario `error` (agent unreachable or crashed, a simulator, judge or voice provider failure), a critical check whose judge answer was unusable ("judge returned no verdict"), and, at `--fail-on high|any`, a high assertion with no verdict. A connection error, timeout or provider error that ends the whole run before any scenario finishes now exits 3 too (it was 2, "unexpected error"). Exit codes 0, 1 and 2 keep their meaning; when a judged problem is found as well, the run still exits 1 and lists the scenarios without a verdict after the reasons. Pipelines that test for a non-zero exit are unaffected; pipelines that test for exactly 1 should also handle 3. `impulse compare` is unchanged ([CLI reference](#exit-codes)).
+- **New scenario keys are validated.** `source`, `dataset`, `call_id`, `failure_note`, `failure_turn`, `cluster` and `replay` are now scenario keys (production datasets). Before, unknown keys were silently ignored; a scenario that used one of these names for something else now fails validation with an exact error.
+- **Hugging Face key.** A `huggingface/...` judge or simulator used to require `HUGGINGFACE_API_KEY`, although LiteLLM and Hugging Face use `HF_TOKEN`. Impulse now reads `HF_TOKEN` (falling back to `HUGGINGFACE_API_KEY`; override with the role's `api_key_env`) and redacts it.
+- `impulse convert-failure` now runs on the shared failed-call engine of the dataset feature; its prompt, output files and exit codes are unchanged.
+- `impulse doctor` on `adapter: livekit`: the "livekit connection" row now reads "the agent joining a room is not checked by impulse doctor"; a new "livekit server" row checks that the server answers.
+- New result fields: `ScenarioResult.origin`, `ScenarioResult.diverged`, `RunResult.diverged`, `CompareResult.diverged_scenarios`.
+
+##### Easier setup
+
+- **The 5-minute example** (`examples/quickstart/`, [The 5-minute example](#the-5-minute-example)): a rule-based restaurant phone agent (no model, no network) with two short text scenarios. `--dry-run` needs no model; a real run needs one model for the caller and the judge (hosted with a key, or Ollama). `QUICKSTART_BUG=1` plants a bug (a booking confirmed without the tool call) that the deterministic tool-call check catches. Verified with the dry run and with mocked models; not yet timed with a real model.
+- **`impulse doctor` says how to fix each problem**: after the summary, a "How to fix:" list gives a plain-language fix for every FAIL row (a missing key with the PowerShell and bash commands, an unknown model string, a refused key, a rate limit, an unreachable model server or Ollama, a missing extra, missing PyTorch, audio conversion, an agent that is not running, a bad dataset file, ...). Rows with the same fix share one line. The table rows themselves are unchanged.
+- New `impulse doctor` rows: keys that are set but cannot work as pasted (quotes, a line break, a placeholder; FAIL, or INFO when it still works; the value is never shown), every `datasets:` file checked with the dataset validator, audio conversion tools in voice mode (INFO only), a TCP check of the LiveKit server, the `realtime` extra, every enabled detector and `DETECTIF_API_KEY`, `impulse serve` and its token (when the `server` extra is installed or the token is set), and an INFO row on a Python newer than the tested versions. No new paid call.
+- **PyPI-ready packaging**: project URLs, more classifiers and keywords; the sdist leaves out the build's planning files, `RELEASE-CHECKLIST.md`, local virtual environments and build output. `python -m build` and `twine check --strict` pass. `RELEASE-CHECKLIST.md` lists the exact build, check, TestPyPI and PyPI commands; nothing is uploaded by the project.
+- The README quick start now creates a virtual environment first (a plain `pip install` fails on Debian, Ubuntu and Homebrew Python, PEP 668) and says that the install takes a few minutes.
+
+##### Agent skill for Claude Code and Codex
+
+- One command installs the skill for both: `npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex` (Node.js 22.20 or newer); without Node.js, copy `skills/impulse-evals` into `.claude/skills/` or `.agents/skills/` ([Agent skill](#claude-skill)). There is no MCP server: the integration is the skill plus the command line.
+- `SKILL.md` covers every command of this release (datasets, scenario packs, `impulse models hf`, `impulse serve`, CI and pytest, detectors, exit code 3), tells the agent never to handle key values, and to report "no verdict", "needs review", "diverged" and "detector unavailable" as such. A test checks that it names every top-level command.
+
+##### Production call datasets
+
+- **Import.** `impulse dataset import <path> --name <name>` imports previous or production calls (Impulse JSONL, CSV, LiveKit chat history or session report, Pipecat context messages or transcript logs), validates every record (bad lines are reported with line numbers and skipped), and stores only a redacted copy under `.impulse/datasets/<name>/`. Also `impulse dataset list`, `show` and `remove` ([Production datasets](#production-datasets)).
+- **Local PII redaction on import.** Phone numbers (grouped, spoken digit by digit, with pauses, "double" / "triple"), emails (written and spoken), card numbers, bank and account numbers and IBANs, OTPs, SSN, Aadhaar, PAN and street addresses become typed placeholders (`[PHONE_1]`, `[EMAIL_1]`, ...), consistent within a call; known API keys are removed first. Names and audio are not redacted. `--no-redact` needs the flag, warns, and is recorded in the manifest and in run reports.
+- **Calls to tests.** `impulse dataset to-scenarios <name> [--mode resimulate|replay|both] [--only failed|all] [--per-cluster N] [--sample N]`: re-simulate scenarios (persona, goal, failing turn and expected behaviour extracted by the primary model and judged against the agent's system prompt) or replay scenarios (the caller's recorded turns sent verbatim).
+- **Replay "diverged" outcome.** A replay whose recorded caller turn no longer fits the agent's reply stops as diverged: never a pass or a failure. It is left out of counts, pass rates, cohorts, `--fail-on`, `--repeat` pass rates, `impulse compare` and `assert_no_critical`, and is `<skipped>` in JUnit.
+- **`datasets:` config block** (`name`, `path`, `format`, `use`, `mode`, `redact`, optional `language`, `domain`, `assertions`, `sample`, `scenarios_file`): dataset scenarios run with the others in `impulse run`; `impulse run --sample N`; `--dry-run` shows the dataset scenario count and an estimate of LLM calls (multiplied by `--repeat`). Reports label production tests and list them in a "Production-derived tests" section with call IDs, failure notes and failure clusters.
+- `impulse generate --dataset <name>` gives the generator the production tests as context so it does not duplicate them.
+- **Dataset auto-triage.** `impulse dataset triage <name> --system-prompt <file>` flags suspected failures among unlabelled calls with evidence (turn numbers, rule broken) and a confidence; malformed or low-confidence answers are "needs review". Suggestions only: `impulse dataset label <name> <call_id> failed|passed`, or `--accept-above <confidence>`.
+- **Failure clustering.** `impulse dataset cluster <name> [--method llm|keywords]` groups failed calls into named failure modes, shown in `dataset show`, in the run report, and used by `to-scenarios --per-cluster N`.
+
+##### Scenario packs
+
+- `scenario_packs:` in config.yaml and `impulse scenario-pack list|show`: `spoken-numbers`, `code-switching` (variants `spanglish` and `hinglish`; no default) and `noisy-callers` (uses the experimental noise simulation) ([Scenario packs](#scenario-packs)). Barge-in is planned, not a pack yet: Impulse cannot interrupt the agent on purpose today.
+
+##### CI, repeat runs and pytest
+
+- `impulse run --junit-xml PATH`: a JUnit XML file with one test case per scenario. A judged problem at or above `--fail-on` is a `<failure>` naming the rule and the turn; a scenario with no verdict is an `<error>`; a dry run or a diverged replay is `<skipped>`. Production tests carry `source`, `call_id`, `dataset`, `mode` and `cluster` properties. Texts are key-redacted; no transcript text is written ([CI and pytest](#junit-xml)).
+- `impulse run --repeat N`: every scenario runs N times in one run folder (`name #1` ... `name #N`); the console, `repeat.json`, the JUnit file and a run warning per flaky scenario show the pass rate per scenario and flag **flaky** scenarios (at least one repeat passed and one failed). `--pass-rate R` (0-1, default 1) is the pass rate each scenario needs at the `--fail-on` level; the existing levels keep their exact meaning. Repeats with no verdict are never counted as passes or fails: when they could decide the threshold, the scenario has no verdict (exit 3) ([CI and pytest](#repeat-runs-and-flaky-scenarios)).
+- A pytest plugin (entry point `pytest11`, name `impulse`): the `impulse` fixture (`impulse.run`, `impulse.check`, `impulse.assert_passed`) gates like `impulse run --fail-on`; a scenario with no verdict raises `ImpulseInconclusive` (or skips with `impulse_inconclusive = skip`), never a pass and never an `AssertionError`. `pytest --impulse-scenarios evals/config.yaml` collects one test item per scenario (the config runs once). Loading the plugin imports only pytest and the standard library; `-p no:impulse` disables it ([CI and pytest](#pytest-plugin)).
+- A composite GitHub Action (`action.yml` at the repository root): installs Impulse (by default the copy at the action ref you pin, or a version or pip spec), runs a config with `--junit-xml`, writes the JUnit results to the job summary with annotations, uploads the run folder and the JUnit file as an artifact (`if: always()`), and fails the job with Impulse's exit code in a final gate step. Not yet run on GitHub Actions; its shell steps are tested locally with bash ([CI and pytest](#github-action)).
+
+##### Realtime adapter and Hugging Face models
+
+- **`agent.adapter: realtime`**: test any voice agent that speaks the OpenAI Realtime protocol over WebSocket, including the Hugging Face speech-to-speech pipeline (`ws://localhost:8765/v1/realtime`) and OpenAI's Realtime API. Streams the caller's audio as PCM16, measures latency to the first audio, records the agent's transcript, audio and tool calls (Impulse answers every call from `agent.realtime.tool_outputs`), and keeps the partial turn on a timeout. New extra `impulse-evals[realtime]` ([Realtime adapter](#realtime-adapter)).
+- **Hugging Face models as judge and simulator** through LiteLLM (`huggingface/<provider>/<org>/<model>`, dedicated endpoints with `huggingface/tgi` and `api_base`, or the router at `https://router.huggingface.co/v1`). Bring your own token: `HF_TOKEN` ([Hugging Face](#hugging-face)).
+- **Hugging Face for speech.** New voice provider `provider: huggingface` for `voice_config.stt` and `voice_config.tts`, with `route: auto | providers | endpoint | local`, `hf_provider` and `endpoint_url`: Inference Providers and Inference Endpoints through `huggingface_hub.InferenceClient`, and the local route through the existing `local_hf` code (new `LocalHFPipelineSTT` for any Hub speech-to-text model). `route: auto` reads the Hub's inference provider mapping at run time. New extra `impulse-evals[hf-local]`.
+- `impulse models hf --task llm|stt|tts [--provider] [--search] [--language] [--limit] [--json]`: Hub models for a role with the routes that can run them, languages, licence and gating (works without a token; cached 10 minutes in `.impulse/cache/hf/`).
+- `impulse doctor` checks every Hugging Face model: it exists, its task fits the role, the route can serve it, `HF_TOKEN` is present, valid and has the Inference Providers permission, a gated licence is accepted, local libraries and size against memory, and model-card languages against scenario languages (a warning).
+- `impulse run --dry-run` prints an upper estimate of hosted Hugging Face calls per role (counting `--repeat`). Before a local model's first download Impulse prints its size and the cache folder (`HF_HOME`).
+- Runs that use Hugging Face add a "Models used:" run note naming the model and route of the judge, simulator, speech-to-text and text-to-speech, with call counts and mean latency per voice route.
+- Examples: `examples/realtime_hf/config.yaml` (the Hugging Face pipeline with a local judge and simulator) and `examples/realtime_hf/config.fully-hf.yaml` (every role on Hugging Face). Both are untested end to end.
+
+##### Self-hosted API
+
+- **`impulse serve`** (extra `impulse-evals[server]`: FastAPI, uvicorn, python-multipart): `POST /runs` (a config file in the server folder, an optional uploaded dataset, `dry_run`, `fail_on`, `sample`, `repeat`), `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/report?format=json|html`, `POST /datasets` (the same import and local PII redaction as `impulse dataset import`, always redacted), `GET /health`; OpenAPI at `/docs` ([API server](#api-server)).
+- Runs are `impulse run` in a background worker (at most `--max-concurrent-runs` at a time), with statuses `passed`, `failed`, `inconclusive`, `config_error`, `validated` and `error` that follow its exit codes; an uncertain run is never `passed`.
+- Bearer token from `IMPULSE_SERVER_TOKEN`; binds 127.0.0.1 by default and refuses a public address without a token (unless `--allow-no-token`). Request bodies are size-limited; config paths cannot leave the server folder. Self-hosted and single-tenant.
+
+##### Optional audio detectors and Detectif
+
+- **`detectors:` in config.yaml** (off by default, report-only by default, no built-in threshold): VOICE-041 a local signal-to-noise estimate, VOICE-043 a vendor-neutral HTTP detector template (any detection service: multipart upload, one number from the JSON answer, Idempotency-Key, backoff on HTTP 429), VOICE-045 Detectif deepfake (Aletheia), VOICE-047 Detectif call answer (Noesis). Results are informational in the report and run.json until a `threshold` is set; a detector that fails is "detector unavailable", never a pass or a fail (with a threshold, the scenario has no verdict). `impulse run --dry-run` lists detector checks and audio minutes ([Detectors](#detectors)).
+- **Detectif** (`DETECTIF_API_KEY`, REST only): `store_audio=false` and `record=false` by default, a rate-limited queue with backoff on HTTP 429, speech measured locally so too-short audio is never sent, non-WAV audio converted locally for Noesis, streamed Noesis answers with progress. Not run on Impulse's own synthetic audio unless asked (`allow_synthetic_audio`). A one-time notice says that call audio leaves the machine and that text redaction does not apply to audio.
+- `impulse dataset detect NAME --config FILE`: detectors on the recordings (`audio_path`) of imported calls; results in `.impulse/datasets/NAME/detectors.json` (findings, never labels).
+- `impulse dataset triage --config FILE` with `detectif_call_answer` enabled: calls that reached voicemail, an IVR or hold queue, or a carrier announcement are suggested `not_agent_failure` and get no judge call.
+- Scenario packs `deepfake-caller` (a synthetic-voice caller pushing for a sensitive action) and `outbound-answering` (voicemail greeting, full mailbox, spoken menu, call screener).
+- `IMPULSE_SERVER_TOKEN` and `DETECTIF_API_KEY` are redacted like the provider keys.
 
 ##### Licence change: everything is Apache-2.0
 
@@ -6152,7 +7541,7 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 ### Quick version
 
 - **What it is.** The features planned after 0.1.0, and the small known issues to fix soon. Nothing planned here is built yet; what 0.1.0 cannot do today is in [Known limitations](#known-limitations).
-- **What comes first.** Repeated samples per scenario, more degraded caller audio (background noise is in 0.1.0 as an experimental feature; packet loss, a low-quality microphone, and noise that continues after the caller stops speaking are still planned), and deliberate barge-in by the simulated caller.
+- **What comes first.** More degraded caller audio (background noise is in 0.1.0 as an experimental feature; packet loss, a low-quality microphone, and noise that continues after the caller stops speaking are still planned), deliberate barge-in by the simulated caller, and verifying the GitHub Action on real GitHub runners.
 - **How to influence it.** Open an issue or a discussion on GitHub, or upvote an existing one. Contributions are welcome ([Contributing](#contributing)).
 
 ### Details
@@ -6161,9 +7550,9 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 
 | Planned | What it adds |
 |---|---|
-| Repeated samples per scenario | Run each scenario several times in one run, with a pass rate, to tell flaky results from real failures. |
+| Repeat runs over time | `impulse run --repeat N` runs every scenario N times back to back. Still planned: spreading repeats over time, and a per-scenario `repeat:` key in config.yaml. |
 | Degraded caller audio | Background noise is in 0.1.0 (experimental; see [Voice testing](#noise-simulation-experimental)). Still planned for the simulated caller: packet loss, a low-quality microphone, and noise that continues after the caller stops speaking. |
-| Deliberate barge-in | Execute `inject_events`, so the simulated caller interrupts on purpose, plus a turn-taking score. |
+| Deliberate barge-in | Execute `inject_events`, so the simulated caller interrupts on purpose, plus a turn-taking score and a barge-in scenario pack. Today no adapter can make the simulated caller talk over the agent; the Realtime adapter is a likely first target (`input_audio_buffer.speech_started` while the agent speaks). |
 | End-state check hook | Let your own code check your backend after a call, for example that a booking really exists. |
 | Audio-native simulated caller | `simulator.mode: audio_native`, a caller that talks in audio instead of text turned into speech. |
 
@@ -6174,7 +7563,36 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 | Compressed report audio (v1.1) | Smaller HTML reports, with audio in a compressed format browsers play. |
 | Per-stage latency for every adapter | Speech-to-text, language model and text-to-speech timings in the report. Today only Pipecat reports them, as information. |
 | `impulse summary` | One page across many runs: several agents, text and voice, and trends over time. |
-| `impulse import` | Judge real production calls offline with the same checks, and turn failures into regression scenarios. |
+| Judge note for voice runs | Tell the judge that agent lines in a voice run are speech-to-text output, so a mishearing is not graded as the agent's mistake. Under consideration: the judge prompt is fixed text today. |
+
+#### Production datasets
+
+| Planned | What it adds |
+|---|---|
+| Vapi, Retell and Bland importers | Today you convert their exports to Impulse JSONL ([cookbook](#production-datasets)). Planned: direct importers once their export formats are confirmed from official docs. |
+| Personal-name redaction | Pattern redaction does not catch names; an optional local name-recognition step is planned. |
+| More redaction coverage | Spoken numbers split across turns are not joined yet; spoken digits in other languages (for example Hindi "nau aath saat") are planned, English digit words only today. |
+| Audio redaction | Imported recordings (`audio_path`) are kept as a reference only and are not redacted. |
+
+| Detector results in more places | Today `impulse dataset detect` prints its findings and writes `detectors.json`; showing them in `impulse dataset show` and the run report's production section is planned. |
+
+#### CI, setup and release
+
+| Planned | What it adds |
+|---|---|
+| GitHub Action on real runners | The composite action (`action.yml`) is tested locally with bash but has not run on GitHub Actions yet. Planned: verify it on Linux, macOS and Windows runners and publish it to the Marketplace once a release is tagged. |
+| First PyPI release | The package builds cleanly and passes `twine check --strict`; the upload is the maintainer's step (`RELEASE-CHECKLIST.md`). Until then, install from GitHub. |
+| A real-model timing of the 5-minute example | Verified with the dry run and with mocked models only; the time with a hosted model and with Ollama on a laptop CPU is still to be measured and written into [Verified setups](#verified-setups). |
+| `impulse doctor --json` | Machine-readable rows and fixes for CI and the agent skill. |
+
+#### API server and detectors
+
+| Planned | What it adds |
+|---|---|
+| Multi-user access and built-in HTTPS | Today `impulse serve` is single-tenant with one bearer token and plain HTTP (put it behind a reverse proxy for HTTPS). Per-user tokens, scopes and run cancellation are planned. |
+| Detectors on live calls | Detectif's WebSocket streams (live deepfake verdicts, live call-answer events) are not used; Impulse uploads finished recordings over REST only. |
+| Cloned-voice caller | The `deepfake-caller` pack uses Impulse's own synthetic voice; cloning a specific speaker's voice for the test is planned. |
+| More realistic machine-answered calls | A real beep tone, keypad (DTMF) menus, hold music, and a voicemail greeting that starts before the agent speaks are planned for the `outbound-answering` pack. |
 
 #### Voices, adapters and packs
 
@@ -6185,6 +7603,8 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 | Ready-made hosted-platform adapters | Adapters for platforms such as Vapi and Retell. Today you write them with `adapter: custom`. |
 | More compliance packs | Packs for more regions and industries, including community packs through a plugin route. |
 | More Pipecat transports | Pipecat over Daily, SmallWebRTC or LiveKit, and starting bot processes for you. |
+| Realtime over WebRTC | The Realtime adapter speaks WebSocket only; the WebRTC handshake (`POST /v1/realtime/calls`) is planned. Also a documented list of the voice names the Hugging Face speech-to-speech TTS engines accept (today `agent.realtime.voice` is passed through unchanged). |
+| Hugging Face voice on hosted routes | Per-language model selection for hosted text-to-speech (`models_by_language` is used by the local route only), a language hint for hosted speech-to-text, and word timings when a provider returns them in another shape. |
 
 #### Small known issues
 
@@ -6225,18 +7645,18 @@ Ideas not listed here are not ruled out. Open a discussion with your use case.
 
 ## Claude skill
 
-This page shows how to give Claude the Impulse Evals skill, so you can ask Claude to set up, run and read Impulse without reading every page first.
+This page shows how to give Claude Code, Codex or the Claude apps the Impulse Evals skill, so a coding agent can set up, run and read Impulse the same way you would by hand.
 
 ### Quick version
 
-- **What it is.** A Claude skill in `skills/impulse-evals/`. Its `SKILL.md` holds the quickstart, every `config.yaml` key, the five adapters, the voice providers, noise simulation, every metric ID and compliance rule, the command line with its exit codes, and the most common errors. `references/documentation.md` holds these docs as one file, which Claude opens only when a question needs a detail.
-- **The one command**, from the root of a clone, to package the skill for upload:
+- **What it is.** An agent skill in `skills/impulse-evals/`. Its `SKILL.md` holds the quickstart, every `config.yaml` key, the adapters, the voice providers, production datasets, every metric ID and compliance rule, the command line with its exit codes, and the most common errors. `references/documentation.md` holds these docs as one file, which the agent opens only when a question needs a detail. There is no MCP server: the integration is the skill plus the `impulse` command line.
+- **The one command**, for Claude Code and Codex at once (needs Node.js 22.20 or newer):
 
   ```bash
-  cd skills && zip -r ../impulse-evals-skill.zip impulse-evals
+  npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex
   ```
 
-- **What success looks like.** `impulse-evals-skill.zip` in the root of the clone, with the folder `impulse-evals/` inside it and `SKILL.md` directly in that folder. Upload it to Claude, start a new conversation and ask "what does UNIV-025 check?". Claude answers with the code-checked `expected_tool_calls` and `forbidden_tool_calls` (not verified).
+- **What success looks like.** The folder `impulse-evals/` with its `SKILL.md` appears in `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex) of your project. Start a new session and ask "what does UNIV-025 check?". The agent answers with the code-checked `expected_tool_calls` and `forbidden_tool_calls` (not verified: the `skills` command was not run in this build).
 
 ### Details
 
@@ -6246,34 +7666,62 @@ Terms used below: TTS is text-to-speech, STT is speech-to-text, and SNR is signa
 
 | file | what it holds |
 |---|---|
-| `skills/impulse-evals/SKILL.md` | about 260 lines: when Claude should use the skill, how to help (doctor, then dry run, then run), the quickstart, models and keys, every `config.yaml` key and scenario field, the adapters with a custom adapter skeleton, voice providers, noise simulation (experimental), every metric ID, every compliance rule with its severity, the commands, `--fail-on` and exit codes, the most common errors, and the known limitations |
+| `skills/impulse-evals/SKILL.md` | about 320 lines: when the agent should use the skill, how to help (doctor, then dry run, then run), the quickstart, models and keys (Hugging Face included), every `config.yaml` key and scenario field, the adapters with a custom adapter skeleton, voice providers, noise simulation (experimental), every metric ID, every compliance rule with its severity, every top-level command, `--fail-on` and exit codes 0 to 3, CI and pytest, production datasets, the API server, detectors, the most common errors, and the known limitations. A test (`tests/test_skill_commands.py`) checks that it names every top-level command of the CLI |
 | `skills/impulse-evals/references/documentation.md` | every page of `docs/` in one file, in the order of [Documentation home](#documentation-home). Claude searches it by heading, for example "UNIV-025 rules" or "The exact JSON" |
 | `scripts/build_skill_reference.py` | rebuilds `references/documentation.md` from `docs/` |
 
 The folder name `impulse-evals` must match the `name:` line of `SKILL.md`. An upload fails when they differ.
 
-#### Add it to Claude
+#### Install it
+
+**Claude Code and Codex, with one command.** The [`skills`](https://github.com/vercel-labs/skills) command line (Node.js 22.20 or newer) finds `skills/impulse-evals/SKILL.md` in this repository by itself:
+
+```bash
+# this project only: .claude/skills/ (Claude Code) and .agents/skills/ (Codex)
+npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex
+
+# every project on this machine: ~/.claude/skills/ and ~/.agents/skills/
+npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex -g
+
+# see what the repository offers, install nothing
+npx skills add Impulse-Eval/impulse-eval --list
+```
+
+- `-y` skips the questions (for scripts). Pin a release with `Impulse-Eval/impulse-eval@v0.2.0` once one is tagged.
+- By default the command links each agent's folder to one copy; `--copy` makes independent copies.
+- Not verified: these commands follow the `skills` documentation of December 2026 and were not run in this build.
+
+**Claude Code and Codex, without Node.js.** Copy the folder from a clone:
+
+```bash
+# Claude Code: this project, or every project (~/.claude/skills/)
+mkdir -p .claude/skills && cp -r skills/impulse-evals .claude/skills/
+cp -r skills/impulse-evals ~/.claude/skills/
+
+# Codex: this project, or every project (~/.agents/skills/)
+mkdir -p .agents/skills && cp -r skills/impulse-evals .agents/skills/
+mkdir -p ~/.agents/skills && cp -r skills/impulse-evals ~/.agents/skills/
+```
+
+```powershell
+# Claude Code, this project
+New-Item -ItemType Directory -Force .claude\skills | Out-Null; Copy-Item -Recurse skills\impulse-evals .claude\skills\
+# Codex, this project
+New-Item -ItemType Directory -Force .agents\skills | Out-Null; Copy-Item -Recurse skills\impulse-evals .agents\skills\
+```
+
+Codex reads skills from `.agents/skills/` in the repository (from the current folder up to the repository root) and from `~/.agents/skills/`, as [OpenAI's Codex docs](https://developers.openai.com/codex/skills.md) describe in December 2026. Older Codex setups used `~/.codex/skills/`; copy the folder there too if your Codex version does not find it. Start a new session afterwards.
 
 **Claude apps (web, desktop).** Skills need code execution:
 
 1. Turn on code execution: Settings > Capabilities (Free, Pro and Max plans). On Team and Enterprise plans, an owner enables it with skills in the organization settings.
-2. Package the skill with the command in the quick version.
+2. Package the skill, from the root of a clone: `cd skills && zip -r ../impulse-evals-skill.zip impulse-evals` (PowerShell: `Compress-Archive skills\impulse-evals impulse-evals-skill.zip`). The zip holds the folder `impulse-evals/` with `SKILL.md` directly in it.
 3. Open Customize > Skills, click "+", then "Create skill", then "Upload a skill", and choose `impulse-evals-skill.zip`.
 4. Check that the skill's toggle is on.
 
 These steps follow Claude's help center in November 2026; menu names can change.
 
-**Claude Code.** Copy the folder, no zip needed:
-
-```bash
-# for every project on this machine
-cp -r skills/impulse-evals ~/.claude/skills/
-
-# or for this repository only
-mkdir -p .claude/skills && cp -r skills/impulse-evals .claude/skills/
-```
-
-Start a new Claude Code session afterwards. Skills enabled in the Claude apps also load in Claude Code when you sign in with the same account.
+Skills enabled in the Claude apps also load in Claude Code when you sign in with the same account.
 
 **Any other assistant.** Paste the contents of `SKILL.md` at the start of the conversation. It reads as plain Markdown.
 
@@ -6284,8 +7732,9 @@ Success: the skill is listed and switched on. A question such as "set up Impulse
 Claude reads the skill's `description` and opens the skill when a conversation mentions any of:
 
 - Impulse, `impulse-evals` or PULSE;
-- `impulse run`, `impulse doctor` or another `impulse` command;
-- a `config.yaml` with `agent`, `judge`, `simulator` or `scenarios` blocks;
+- `impulse run`, `impulse doctor`, `impulse dataset` or another `impulse` command;
+- a `config.yaml` with `agent`, `judge`, `simulator`, `scenarios` or `datasets` blocks;
+- turning real production calls into tests;
 - a metric ID such as UNIV-023 or VOICE-009, or a rule such as `dpdp.consent_before_pii` or `rbi_kyc.no_credential_request`;
 - testing or regression-gating a voice agent with a simulated caller and an LLM judge.
 
@@ -6299,6 +7748,8 @@ If Claude does not pick it up, name it: "Use the impulse-evals skill to ...".
 - "Add a clean and a noisy run of my scenarios, and compare them."
 - "Set up a GitHub Actions job that blocks the merge when a high-severity check newly fails."
 - "Explain this failed scenario from my report." (paste the scenario's rows)
+- "Import last week's failed calls from `calls.jsonl` and turn them into tests."
+- "Why did `impulse run` exit 3 in CI?"
 
 #### What the skill tells Claude to do
 
@@ -6306,6 +7757,8 @@ If Claude does not pick it up, name it: "Use the impulse-evals skill to ...".
 - Write complete YAML with only real keys, metric IDs, rule IDs and flags; `config.yaml` rejects anything else.
 - Say what is not verified, for example the free path with Ollama models, LiveKit Cloud, and noise simulation against a live agent.
 - Say that a compliance result is a technical signal only, not legal certification.
+- Never ask for, print or paste a key value; never pass `--no-redact` or `--allow-no-token` unless you ask for exactly that.
+- Report exit code 3, "needs review", "diverged" and "detector unavailable" as what they are, never as a pass or a fail.
 
 #### Keep the skill in sync with the docs
 
@@ -6319,7 +7772,8 @@ The skill is a summary of these pages, so it goes stale when they change.
 
    Success: it prints `Wrote skills/impulse-evals/references/documentation.md` and the number of pages, and exits 0.
 2. **When a default, a key, a flag, a metric, a rule or an error message changes**, update the matching line of `SKILL.md` too. For example, the default of `impulse run --fail-on` (`high`), the `--fail-on` levels, and the noise keys are written out there.
-3. **Package and upload again.** Claude keeps the uploaded version until you upload a new one.
+3. **When a command is added**, mention it in `SKILL.md` as `impulse <command>`; `tests/test_skill_commands.py` fails until you do.
+4. **Install again.** `npx skills add` again, copy the folder again, or package and upload again: the Claude apps keep the uploaded version until you upload a new one.
 
 #### Licence
 

@@ -12,7 +12,7 @@ This page lists the changes in each Impulse release, newest first.
   pip install -e .
   ```
 
-- **What success looks like.** `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, and `calibrate` (verified).
+- **What success looks like.** `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, `calibrate`, `dataset`, `scenario-pack`, `models` and `serve`.
 
 ## Details
 
@@ -24,7 +24,21 @@ This page lists the changes in each Impulse release, newest first.
 - **New scenario keys are validated.** `source`, `dataset`, `call_id`, `failure_note`, `failure_turn`, `cluster` and `replay` are now scenario keys (production datasets). Before, unknown keys were silently ignored; a scenario that used one of these names for something else now fails validation with an exact error.
 - **Hugging Face key.** A `huggingface/...` judge or simulator used to require `HUGGINGFACE_API_KEY`, although LiteLLM and Hugging Face use `HF_TOKEN`. Impulse now reads `HF_TOKEN` (falling back to `HUGGINGFACE_API_KEY`; override with the role's `api_key_env`) and redacts it.
 - `impulse convert-failure` now runs on the shared failed-call engine of the dataset feature; its prompt, output files and exit codes are unchanged.
+- `impulse doctor` on `adapter: livekit`: the "livekit connection" row now reads "the agent joining a room is not checked by impulse doctor"; a new "livekit server" row checks that the server answers.
 - New result fields: `ScenarioResult.origin`, `ScenarioResult.diverged`, `RunResult.diverged`, `CompareResult.diverged_scenarios`.
+
+#### Easier setup
+
+- **The 5-minute example** (`examples/quickstart/`, [The 5-minute example](quickstart-5-minutes.md)): a rule-based restaurant phone agent (no model, no network) with two short text scenarios. `--dry-run` needs no model; a real run needs one model for the caller and the judge (hosted with a key, or Ollama). `QUICKSTART_BUG=1` plants a bug (a booking confirmed without the tool call) that the deterministic tool-call check catches. Verified with the dry run and with mocked models; not yet timed with a real model.
+- **`impulse doctor` says how to fix each problem**: after the summary, a "How to fix:" list gives a plain-language fix for every FAIL row (a missing key with the PowerShell and bash commands, an unknown model string, a refused key, a rate limit, an unreachable model server or Ollama, a missing extra, missing PyTorch, audio conversion, an agent that is not running, a bad dataset file, ...). Rows with the same fix share one line. The table rows themselves are unchanged.
+- New `impulse doctor` rows: keys that are set but cannot work as pasted (quotes, a line break, a placeholder; FAIL, or INFO when it still works; the value is never shown), every `datasets:` file checked with the dataset validator, audio conversion tools in voice mode (INFO only), a TCP check of the LiveKit server, the `realtime` extra, every enabled detector and `DETECTIF_API_KEY`, `impulse serve` and its token (when the `server` extra is installed or the token is set), and an INFO row on a Python newer than the tested versions. No new paid call.
+- **PyPI-ready packaging**: project URLs, more classifiers and keywords; the sdist leaves out the build's planning files, `RELEASE-CHECKLIST.md`, local virtual environments and build output. `python -m build` and `twine check --strict` pass. `RELEASE-CHECKLIST.md` lists the exact build, check, TestPyPI and PyPI commands; nothing is uploaded by the project.
+- The README quick start now creates a virtual environment first (a plain `pip install` fails on Debian, Ubuntu and Homebrew Python, PEP 668) and says that the install takes a few minutes.
+
+#### Agent skill for Claude Code and Codex
+
+- One command installs the skill for both: `npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex` (Node.js 22.20 or newer); without Node.js, copy `skills/impulse-evals` into `.claude/skills/` or `.agents/skills/` ([Agent skill](skill.md)). There is no MCP server: the integration is the skill plus the command line.
+- `SKILL.md` covers every command of this release (datasets, scenario packs, `impulse models hf`, `impulse serve`, CI and pytest, detectors, exit code 3), tells the agent never to handle key values, and to report "no verdict", "needs review", "diverged" and "detector unavailable" as such. A test checks that it names every top-level command.
 
 #### Production call datasets
 
@@ -58,6 +72,21 @@ This page lists the changes in each Impulse release, newest first.
 - `impulse run --dry-run` prints an upper estimate of hosted Hugging Face calls per role (counting `--repeat`). Before a local model's first download Impulse prints its size and the cache folder (`HF_HOME`).
 - Runs that use Hugging Face add a "Models used:" run note naming the model and route of the judge, simulator, speech-to-text and text-to-speech, with call counts and mean latency per voice route.
 - Examples: `examples/realtime_hf/config.yaml` (the Hugging Face pipeline with a local judge and simulator) and `examples/realtime_hf/config.fully-hf.yaml` (every role on Hugging Face). Both are untested end to end.
+
+#### Self-hosted API
+
+- **`impulse serve`** (extra `impulse-evals[server]`: FastAPI, uvicorn, python-multipart): `POST /runs` (a config file in the server folder, an optional uploaded dataset, `dry_run`, `fail_on`, `sample`, `repeat`), `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/report?format=json|html`, `POST /datasets` (the same import and local PII redaction as `impulse dataset import`, always redacted), `GET /health`; OpenAPI at `/docs` ([API server](api-server.md)).
+- Runs are `impulse run` in a background worker (at most `--max-concurrent-runs` at a time), with statuses `passed`, `failed`, `inconclusive`, `config_error`, `validated` and `error` that follow its exit codes; an uncertain run is never `passed`.
+- Bearer token from `IMPULSE_SERVER_TOKEN`; binds 127.0.0.1 by default and refuses a public address without a token (unless `--allow-no-token`). Request bodies are size-limited; config paths cannot leave the server folder. Self-hosted and single-tenant.
+
+#### Optional audio detectors and Detectif
+
+- **`detectors:` in config.yaml** (off by default, report-only by default, no built-in threshold): VOICE-041 a local signal-to-noise estimate, VOICE-043 a vendor-neutral HTTP detector template (any detection service: multipart upload, one number from the JSON answer, Idempotency-Key, backoff on HTTP 429), VOICE-045 Detectif deepfake (Aletheia), VOICE-047 Detectif call answer (Noesis). Results are informational in the report and run.json until a `threshold` is set; a detector that fails is "detector unavailable", never a pass or a fail (with a threshold, the scenario has no verdict). `impulse run --dry-run` lists detector checks and audio minutes ([Detectors](detectors.md)).
+- **Detectif** (`DETECTIF_API_KEY`, REST only): `store_audio=false` and `record=false` by default, a rate-limited queue with backoff on HTTP 429, speech measured locally so too-short audio is never sent, non-WAV audio converted locally for Noesis, streamed Noesis answers with progress. Not run on Impulse's own synthetic audio unless asked (`allow_synthetic_audio`). A one-time notice says that call audio leaves the machine and that text redaction does not apply to audio.
+- `impulse dataset detect NAME --config FILE`: detectors on the recordings (`audio_path`) of imported calls; results in `.impulse/datasets/NAME/detectors.json` (findings, never labels).
+- `impulse dataset triage --config FILE` with `detectif_call_answer` enabled: calls that reached voicemail, an IVR or hold queue, or a carrier announcement are suggested `not_agent_failure` and get no judge call.
+- Scenario packs `deepfake-caller` (a synthetic-voice caller pushing for a sensitive action) and `outbound-answering` (voicemail greeting, full mailbox, spoken menu, call screener).
+- `IMPULSE_SERVER_TOKEN` and `DETECTIF_API_KEY` are redacted like the provider keys.
 
 #### Licence change: everything is Apache-2.0
 

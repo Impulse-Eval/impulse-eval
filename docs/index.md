@@ -6,29 +6,37 @@ These pages show how to install Impulse Evals (formerly PULSE), point it at your
 ## Contents
 
 1. [Getting started](getting-started.md)
-2. [Run Impulse for free](run-for-free.md)
-3. [Concepts](concepts.md)
-4. [Configuration](configuration.md)
-5. [Writing scenarios](writing-scenarios.md)
-6. [Adapters](adapters.md)
-7. [Voice testing](voice-testing.md)
-8. [Metrics](metrics.md)
-9. [Compliance packs](compliance-packs.md)
-10. [Reading the report](reading-the-report.md)
-11. [CLI reference](cli.md)
-12. [CI integration](ci-integration.md)
-13. [Calibration](calibration.md)
-14. [Cookbook](cookbook.md)
-15. [Troubleshooting](troubleshooting.md)
-16. [FAQ](faq.md)
-17. [Known limitations](known-limitations.md)
-18. [Privacy and security](privacy-and-security.md)
-19. [Architecture](architecture.md)
-20. [Contributing](contributing.md)
-21. [Verified setups](verified-setups.md)
-22. [Changelog](changelog.md)
-23. [Roadmap](../ROADMAP.md)
-24. [Claude skill](skill.md): let Claude set up, run and read Impulse for you.
+2. [The 5-minute example](quickstart-5-minutes.md): a complete run (simulated caller and judge) against a small example agent, plus a planted bug to catch.
+3. [Run Impulse for free](run-for-free.md)
+4. [Concepts](concepts.md)
+5. [Configuration](configuration.md)
+6. [Writing scenarios](writing-scenarios.md)
+7. [Production datasets](production-datasets.md): import real calls, redact them locally, and turn failures into tests (re-simulate or replay), with auto-triage and failure clusters.
+8. [Scenario packs](scenario-packs.md): ready-made scenarios for spoken numbers, code-switching, noisy callers, deepfake callers and machine-answered outbound calls.
+9. [Adapters](adapters.md)
+10. [Realtime adapter](realtime-adapter.md): OpenAI Realtime protocol agents, including Hugging Face speech-to-speech.
+11. [Voice testing](voice-testing.md)
+12. [Hugging Face models](hugging-face.md): Hugging Face models for every role (judge, simulator, caller voice, transcription).
+13. [Metrics](metrics.md)
+14. [Detectors](detectors.md): optional audio checks (signal-to-noise, an HTTP template, Detectif deepfake and call answer), report-only unless you set a threshold.
+15. [Compliance packs](compliance-packs.md)
+16. [Reading the report](reading-the-report.md)
+17. [CLI reference](cli.md)
+18. [CI integration](ci-integration.md)
+19. [CI and pytest](ci-and-pytest.md): JUnit XML, exit codes (0 / 1 / 2 / 3), repeat runs and flaky scenarios, the pytest plugin, and the GitHub Action.
+20. [API server](api-server.md): `impulse serve`, a self-hosted API to start runs, read reports and upload production calls.
+21. [Calibration](calibration.md)
+22. [Cookbook](cookbook.md)
+23. [Troubleshooting](troubleshooting.md)
+24. [FAQ](faq.md)
+25. [Known limitations](known-limitations.md)
+26. [Privacy and security](privacy-and-security.md)
+27. [Architecture](architecture.md)
+28. [Contributing](contributing.md)
+29. [Verified setups](verified-setups.md)
+30. [Changelog](changelog.md)
+31. [Roadmap](../ROADMAP.md)
+32. [Agent skill](skill.md): let Claude Code, Codex or the Claude apps set up, run and read Impulse for you.
 
 ## Quick version
 
@@ -62,11 +70,13 @@ These pages show how to install Impulse Evals (formerly PULSE), point it at your
   - the Telecom Regulatory Authority of India (TRAI) rules for commercial calls, with their Distributed Ledger Technology (DLT) framework.
 
   An opt-in HIPAA pack covers US healthcare. When `impulse generate` drafts scenarios, it adds the India packs only for languages with the region IN. Every result is a technical signal only, not legal certification.
-- **Connects to your agent** in four ways:
+- **Connects to your agent** in five ways:
   - by calling a Python function (generic adapter);
   - as a client of a running LiveKit agent or Pipecat bot;
   - over JSON HTTP, for an agent in any language (`adapter: http`);
+  - over the OpenAI Realtime protocol, for example the Hugging Face speech-to-speech pipeline (`adapter: realtime`);
   - through your own adapter class (`adapter: custom`).
+- **Turns real calls into tests.** Import production calls, redact personal data on your machine, and turn the failures into scenarios ([Production datasets](production-datasets.md)).
 
 You bring the language models as LiteLLM model strings. With Ollama and local speech models, no paid key is ever needed.
 
@@ -74,7 +84,10 @@ You bring the language models as LiteLLM model strings. With Ollama and local sp
 
 | You want to | Read |
 |---|---|
-| Install, make a dry run, and run the example agent | [Getting started](getting-started.md) |
+| Install, make a dry run, and run the example agent | [Getting started](getting-started.md) and [The 5-minute example](quickstart-5-minutes.md) |
+| Test your agent on real calls that went wrong | [Production datasets](production-datasets.md) |
+| Use Hugging Face models, or test a Realtime voice agent | [Hugging Face models](hugging-face.md) and [Realtime adapter](realtime-adapter.md) |
+| Run Impulse from CI, pytest or your own service | [CI and pytest](ci-and-pytest.md) and [API server](api-server.md) |
 | Do it all with no API key | [Run Impulse for free](run-for-free.md) |
 | Understand what the report shows, and hear a failed turn | [Reading the report](reading-the-report.md) |
 | Learn how scenarios, the simulated caller, the judge and pass logic fit together | [Concepts](concepts.md) |
@@ -102,6 +115,7 @@ The commands, flags, keys, defaults, and outputs on these pages were checked aga
   - a custom adapter in a dry run.
 - Real runs on the maintainer's PC: LiveKit and Pipecat test bots with hosted models, in text and voice (2026-10-24 and 2026-10-25). On 2026-10-26: the light local voice round trip, Deepgram speech-to-text through `provider: litellm`, and the HTTP adapter against the example server on localhost.
 - Not verified yet: the free path with Ollama models, `local_hf` speech on real hardware, and LiveKit Cloud. The Pipecat websocket mode is not verified against a live bot either.
+- New in this release and covered by offline tests only: production datasets, scenario packs, the Realtime adapter, Hugging Face models and voice, `impulse serve`, the detectors, the pytest plugin, the GitHub Action, and the 5-minute example with a real model.
 
 [Verified setups](verified-setups.md) lists the dates, versions, models and results.
 

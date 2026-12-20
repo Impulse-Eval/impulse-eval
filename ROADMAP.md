@@ -39,11 +39,25 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 | More redaction coverage | Spoken numbers split across turns are not joined yet; spoken digits in other languages (for example Hindi "nau aath saat") are planned, English digit words only today. |
 | Audio redaction | Imported recordings (`audio_path`) are kept as a reference only and are not redacted. |
 
-### CI
+| Detector results in more places | Today `impulse dataset detect` prints its findings and writes `detectors.json`; showing them in `impulse dataset show` and the run report's production section is planned. |
+
+### CI, setup and release
 
 | Planned | What it adds |
 |---|---|
 | GitHub Action on real runners | The composite action (`action.yml`) is tested locally with bash but has not run on GitHub Actions yet. Planned: verify it on Linux, macOS and Windows runners and publish it to the Marketplace once a release is tagged. |
+| First PyPI release | The package builds cleanly and passes `twine check --strict`; the upload is the maintainer's step (`RELEASE-CHECKLIST.md`). Until then, install from GitHub. |
+| A real-model timing of the 5-minute example | Verified with the dry run and with mocked models only; the time with a hosted model and with Ollama on a laptop CPU is still to be measured and written into [Verified setups](docs/verified-setups.md). |
+| `impulse doctor --json` | Machine-readable rows and fixes for CI and the agent skill. |
+
+### API server and detectors
+
+| Planned | What it adds |
+|---|---|
+| Multi-user access and built-in HTTPS | Today `impulse serve` is single-tenant with one bearer token and plain HTTP (put it behind a reverse proxy for HTTPS). Per-user tokens, scopes and run cancellation are planned. |
+| Detectors on live calls | Detectif's WebSocket streams (live deepfake verdicts, live call-answer events) are not used; Impulse uploads finished recordings over REST only. |
+| Cloned-voice caller | The `deepfake-caller` pack uses Impulse's own synthetic voice; cloning a specific speaker's voice for the test is planned. |
+| More realistic machine-answered calls | A real beep tone, keypad (DTMF) menus, hold music, and a voicemail greeting that starts before the agent speaks are planned for the `outbound-answering` pack. |
 
 ### Voices, adapters and packs
 

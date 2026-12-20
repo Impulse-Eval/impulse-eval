@@ -5,7 +5,7 @@ Impulse connects as a CLIENT to any server that speaks the OpenAI Realtime proto
 OpenAI's own Realtime API, or the Hugging Face ``speech-to-speech`` pipeline started with
 ``speech-to-speech serve`` (``ws://127.0.0.1:8765/v1/realtime``). The server is the agent under test;
 Impulse never chooses or ships its models. WebRTC is out of scope. Event names and audio formats were
-confirmed against the OpenAI Realtime reference and the speech-to-speech sources (FEATURE-AUDIT-b.md).
+confirmed against the OpenAI Realtime reference and the speech-to-speech sources (FEATURE-AUDIT.md, Track B).
 
 Per scenario (one WebSocket connection per scenario):
 
@@ -448,7 +448,7 @@ class RealtimeAdapter(AgentInterface):
         audio_output: dict[str, Any] = {"format": dict(audio_format)}
         if settings.voice and settings.voice.strip():
             # TODO(track-b): the voice names the HF speech-to-speech TTS accepts are not documented;
-            # the value is passed through unchanged (ROADMAP entry in changes/b.md).
+            # the value is passed through unchanged (ROADMAP.md, "Realtime over WebRTC").
             audio_output["voice"] = settings.voice.strip()
         session: dict[str, Any] = {"type": "realtime", "audio": {"input": audio_input, "output": audio_output}}
         if settings.send_instructions and self._config.agent.system_prompt is not None:

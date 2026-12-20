@@ -1,7 +1,7 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
+!-- SPDX-License-Identifier: Apache-2.0 -->
 # Feature audit
 
-Combined at Merge 1 (2026-12-20): the lead's Step 1 inventory of `main` (1fd5158), then each track's audit of its own steps. The per-track files are removed in the final step.
+Combined at Merge 1 (2026-12-20): the lead's Step 1 inventory of `main` (1fd5158), then each track's audit of its own steps (A, B, C at Merge 1; D, S in the final session). The per-track files are removed in the final step.
 
 ## Lead inventory (main, before the build)
 Feature audit (Step 1), lead inventory
@@ -170,3 +170,93 @@ Notes for this track:
 - `diverged` (replay mode) and `source` / `call_id` (Track A) do not exist on this branch: `models.ScenarioResult` and `models.Scenario` have neither. Read them defensively with `getattr`.
 - Docs I may not edit: `docs/cli.md` (its "Exit codes" bullets say 1 = "found a problem"), `docs/configuration.md`, `docs/faq.md`, `docs/index.md`, `docs/changelog.md`, README, ROADMAP, SKILL.md and the generated skill reference. Text for them goes to `changes/c.md`.
 - `docs/ci-integration.md` is not a shared reference page: update its exit-code text in place and point to the new page.
+
+## Track D
+
+!-- SPDX-License-Identifier: Apache-2.0 -->
+### Feature audit, Track D (Steps 27, 29)
+
+Worktree `impulse-wt-d`, branch `feat/api-detectors`, based on `integration` at `4dcdac8` (Tracks A, B and C merged). Audited 2026-12-20. Repo slug: `Impulse-Eval/impulse-eval`.
+
+#### Inventory
+
+| Step | Feature | Status at start | Evidence |
+|---|---|---|---|
+| 27 | `impulse serve` command | missing | `impulse_evals/cli.py` registers run, report, compare, doctor, init, generate, convert-failure, calibrate, dataset, scenario-pack, models; no `serve` |
+| 27 | `impulse-evals[server]` extra (FastAPI, uvicorn) | missing | `pyproject.toml` extras: livekit, pipecat, voice, local, light, dev, realtime, hf-local |
+| 27 | Run code path to reuse | exists | `cli.run_command` (exit codes 0 pass / 1 judged failure / 2 config error / 3 no verdict, `gate.py`), writes `.impulse/runs/<run_id>/run.json` and `report.html` (`reporter.write_run_files`) |
+| 27 | Dataset import + PII redaction to reuse for uploads | exists | `datasets/store.py import_dataset` (redaction with `pii.PiiRedactor`, secrets first), `datasets/formats.py read_dataset` / `FORMATS` |
+| 27 | Key redaction to reuse | exists | `config.redact`, `config.secret_values` (standard names, `*_API_KEY` wildcard), `cli._redact` |
+| 29a | Detector plugin interface | missing | no `detector` anywhere in `impulse_evals/` |
+| 29a | Local SNR / noise detector | missing (noise *simulation* exists) | `voice/noise.py` mixes noise at a target SNR; nothing measures SNR of recorded audio |
+| 29a | HTTP detector template | missing | n/a |
+| 29a | Metric IDs | highest is VOICE-039 | `metrics/base.py KNOWN_METRIC_IDS` (UNIV-001..025, VOICE-001..015, 027..039, CHAT-001..005; odd only). Gaps VOICE-017..025 and VOICE-033 are referenced nowhere but are not reused. New IDs: VOICE-041, 043, 045, 047 |
+| 29a | Per-scenario audio to analyse | exists (voice mode only) | `runner._VoiceSession`: `Turn.audio_path` per turn (`audio/<stem>_<n>_user.wav` / `_agent.wav`), `CallTranscript.recording_path` (stereo: caller left, agent right) |
+| 29a | Report-only results in report and run.json | exists (pattern) | `MetricResult.informational` is shown with an "informational" badge (`reporter.py`) and never counted (`models.compute_passed`, `gate._poor`) |
+| 29b | Detectif deepfake (Aletheia) provider | missing | n/a |
+| 29b | Detectif call-answer (Noesis) provider | missing | n/a |
+| 29b | Call-answer hook in dataset triage | exists (Track A) | `datasets/call_answer.py` (`CallAnswerClassifier`, `configure_call_answer_classifier`, `classify_safely`, labels human / voicemail / ivr / no_answer / unknown); `cli_datasets.triage_command` uses `configured_call_answer_classifier()`; nothing configures one |
+| 29b | Dry-run estimates hook | exists | `cli._finish_run` (`hf.report.dry_run_lines`, Track B) and `cli_datasets.print_dry_run_estimate` (Track A) |
+| 29b | Scenario packs to extend | exists (Track A) | `scenario_packs/__init__.py PACK_FILES`, YAML per pack |
+| 29b | Doctor | owned by Track S now | do not edit `doctor_command`; expose check functions instead |
+
+#### Third-party formats confirmed (live docs win over the spec)
+
+Read 2026-12-20 from https://platform.detectif.ai/docs/ (HTML), https://platform.detectif.ai/docs/deepfake-detection.md and https://platform.detectif.ai/docs/noesis.md (the WebFetch tool could not connect; the pages were downloaded with PowerShell `Invoke-WebRequest`).
+
+Shared (https://platform.detectif.ai/docs/, "Requests per account", "Stored audio", "Errors"):
+- Auth `Authorization: Bearer <key>`; a key in a URL (`?api_key=`) is refused with `400 api_key_in_url`.
+- Limits per account, all APIs together: before buying credits 10 checks a minute, 3 checks at the same time, 3 Noesis calls at once; after buying credits 60 / 10 / 10. "Checks a minute counts every check from REST, MCP and the dashboard, and every Noesis call or recording started." Over a limit: `429` with `Retry-After`; `503` busy also carries `Retry-After`; retry with the same `Idempotency-Key`.
+- Error body: `{"error": {"type", "code", "message", "param"}, "request_id"}`; use `error.code`.
+- `Idempotency-Key` (1-128 characters, 24 h): a retry returns the stored result, not billed again (`idempotent_replay: true`).
+
+Deepfake / Aletheia (https://platform.detectif.ai/docs/deepfake-detection.md):
+- `POST https://platform.detectif.ai/v1/deepfake/detect`, multipart field `file`, form field `store_audio` (default **true**; Impulse sends `false`).
+- Formats: WAV, MP3, FLAC, OGG/Opus, WebM, M4A/AAC, AIFF; at most 100 MB; up to 300 s (`422 audio_too_long`); at least 2 s of speech (`422 insufficient_speech`, not charged); 10 s+ of speech gives far fewer false alarms (4.2% vs 0.45% false "fake" on the first 4 vs 10 s).
+- Response: `result.verdict` `real` | `fake` (`not_sure` is listed for old clients and "never returned"; Impulse treats it, or any other value, as detector unavailable), `result.score` 0-1 (higher = more likely AI), `result.duration_seconds`, `result.scored_seconds`, optional `result.segments`, `operation_id`, `request_id`, `model.name` / `model.version`, `credits`, `idempotent_replay`.
+- Differs from the spec: also accepts AIFF; 408 upload timeout (whole file within 120 s); 502 / 504 failures (no credits used).
+- Retention: an uploaded file is stored 30 days unless `store_audio=false` (then the audio is discarded after the check; the result is kept 30 days).
+
+Call answer / Noesis (https://platform.detectif.ai/docs/noesis.md):
+- `POST https://api.noesis.detectif.ai/v1/detect/file`, multipart field `file`; form fields `call_id` (<= 200 characters), `language` (`en` / `hi`, optional), `remote_channel` (0 / 1, stereo), `transcripts` (default true; Impulse sends `false`), `record` (default **true**; Impulse sends `false`).
+- WAV only: 8/16/24/32-bit PCM, 32/64-bit float, G.711 mu-law / A-law; any sample rate; mono or stereo; 1 s to 15 min; at most 50 MB. Only the first minute is analysed and billed.
+- The `200` response sends a newline about every 5 s, then one JSON object: `{"type": "result", "session_id", "call_id", "file", "first", "final", "timeline": [{"seq", "t", "label", "category", "confidence", "previous_label", "change", "reason"?}], "transcript"?, "usage"?, "operation_id", "billed_seconds", "credits"?, "idempotent_replay"}` or `{"type": "error", "code", "error", "status"}`. `first` / `final` are `null` when no speech was heard. Set a total timeout of at least 2 minutes.
+- Labels (differs from the spec): `human`, `ivr`, `hold`, `ai_agent`, `call_screener`, `voicemail`, `announcement` (busy / invalid number / switched off), `unknown`; categories `human` / `machine` / `unknown`. There is no `unavailable` or `machine` label in the live docs; Impulse still maps them if they appear.
+- Errors: 400, 401, 402, 403, 408, 409 (same key still running), 413, 415 (not WAV), 422 (`audio_too_short`, `audio_too_long`, `idempotency_key_reuse`), 429 (`concurrency_limited`, `rate_limited`, `Retry-After`), 500, 503.
+- Retention: recorded (audio and transcript) for 30 days unless `record=false`; the answers stay in the session.
+
+Not used: Noesis WebSocket stream (`wss://api.noesis.detectif.ai/v1/detect/stream`, close code 4429), the deepfake live stream, MCP, Eidos (out of scope). Impulse only uploads finished recordings over REST.
+
+#### Plan (additive)
+
+- `impulse_evals/server/` (new): FastAPI app, job manager (subprocess `python -m impulse_evals run`, the same code path and exit codes as `impulse run`), auth, size limits; `impulse serve` registered from `impulse_evals/cli_serve.py`.
+- `impulse_evals/detectors/` (new): interface, config models, SNR and HTTP detectors, Detectif clients, run hook, Noesis call-answer classifier, notice, dry-run estimate, doctor check functions.
+- Shared files, small and grouped with a "Track D" comment: `pyproject.toml` (`server` extra), `config.py` (`detectors:` block, two key names for redaction), `metrics/base.py` (four IDs), `runner.py` (one call after evaluation), `cli.py` (registration, dry-run lines), `cli_datasets.py` (triage uses the configured detector), `scenario_packs/__init__.py` (two packs).
+
+## Track S
+
+!-- SPDX-License-Identifier: Apache-2.0 -->
+### Feature audit, Track S (Step 7: easier setup)
+
+Worktree `impulse-wt-s`, branch `feat/setup`, based on `integration` at `4dcdac8` (Tracks A, B and C
+merged). Audited 2026-12-20. Repo slug: `Impulse-Eval/impulse-eval`.
+
+| Step | Feature | Status at start | Evidence |
+|---|---|---|---|
+| 7 | Doctor: unsupported Python | exists (no fix text) | `cli.py _python_row` (FAIL below 3.11); nothing for a Python newer than the tested 3.14 |
+| 7 | Doctor: missing keys | exists (no fix text) | `cli.py _model_rows` (ConfigError "X is not set ..."), `_key_row` (LiveKit, HTTP, Realtime keys) |
+| 7 | Doctor: invalid keys | partial | only through the 5-token ping (`_Pinger`): a rejected key is a FAIL with the provider's text; no offline check for keys pasted with quotes, spaces or line breaks, or a left-in placeholder |
+| 7 | Doctor: missing optional extras | partial | `livekit extra` row, `pipecat.evals` row (eval mode), `local_hf` / `local_light` ConfigError texts in the voice rows, Track B `[hf-local]` rows (`hf/doctor.py`); nothing for the `realtime` extra (websockets >= 13) |
+| 7 | Doctor: audio dependencies | missing | pydub / ffmpeg (needed for non-WAV audio, `voice/audio_utils.ensure_wav`) never checked; `audioop` is gone from Python 3.13+ (the `voice` extra adds `audioop-lts`) |
+| 7 | Doctor: unreachable agent URL | partial | HTTP (TCP connect, `_http_rows`), Pipecat and Realtime (handshakes); LiveKit says "not checked by impulse doctor" |
+| 7 | Doctor: dataset files that fail validation | missing | no `datasets` rows; Track A offers `impulse_evals.datasets.formats.validate_dataset_file` (changes/a.md, Needs from other tracks) |
+| 7 | Doctor: a plain-language fix for each check | missing | rows carry the error only; some texts include a command (`pip install ...`), most do not say what to do |
+| 7 | 5-minute example agent + config | partial | `examples/config.yaml` + `examples/sample_agent.py` is an echo agent (dry run only: a real run grades an echo, which fails most checks); `examples/free/config.yaml` needs Ollama and local speech models (voice, slow, not verified) |
+| 7 | PyPI metadata (urls, readme, classifiers, keywords, requires-python) | partial | `pyproject.toml`: readme, requires-python `>=3.11`, classifiers, keywords, licence; no `[project.urls]`, no `authors`, no OS / licence-family / topic classifiers |
+| 7 | Extras from Tracks A-C declared | exists, to check | `realtime`, `hf-local`, `[project.entry-points.pytest11]` in `pyproject.toml` |
+| 7 | sdist / wheel contents | partial | sdist excludes the old planning files and `.github/`; not the new `PROGRESS-*.md`, `FEATURE-AUDIT*.md`, `changes/`, `RELEASE-CHECKLIST.md`, `action.yml` question open; `tests/test_packaging.py` checks the old list |
+| 7 | `twine check` / clean `python -m build` | missing | never run; README uses relative links (render as broken links on PyPI) |
+| 7 | `RELEASE-CHECKLIST.md` | missing | n/a |
+| 7 | Fresh-venv walkthrough of the README quick start | missing | not recorded anywhere |
+
+Not in scope for Track S (Track D builds them now): doctor checks for `impulse serve` and the detectors.

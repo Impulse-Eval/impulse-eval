@@ -14,6 +14,7 @@ An adapter connects Impulse to the agent you test, and this page shows how to ch
 | `livekit` | a LiveKit Agents worker | `livekit.url` and the names of the key and secret variables | verified in the 2026-10-24 and 2026-10-25 campaigns, text and voice |
 | `pipecat` | a Pipecat bot | `pipecat.url`; start the bot with `-t eval` | eval mode verified in the same campaigns; websocket mode not verified |
 | `http` | a web service in any language | `http.url` | verified against `examples/http/server.py` on localhost |
+| `realtime` | any OpenAI Realtime-compatible WebSocket server (Hugging Face speech-to-speech, OpenAI) | `realtime.url`; see [Realtime adapter](realtime-adapter.md) | offline tests against a local fake server; not verified against a live server |
 | `custom` | anything else (Vapi, Retell, an in-house service) | `entrypoint: "module:Class"` | verified with the example adapter in a dry run |
 
 - The smallest setup is a Python function and the generic adapter:

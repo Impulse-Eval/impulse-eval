@@ -282,6 +282,19 @@ VOICE-035 counts the outcome as reached only for a `pass` whose `turn_index` is 
 - A `pass` may have a missing or out-of-range `turn_index`, or one that points at a user turn. It is skipped with "judge passed without a valid turn_index". The judge said the outcome was reached, but not where, so it never fails the scenario.
 - A `fail` is "never reached" (`max_turns`, poor).
 
+### Detector metrics (optional)
+
+Produced only by a `detectors:` entry ([Detectors](detectors.md)), never by a scenario's `metrics:` list. Without `threshold` they are informational (shown, never counted). A detector that fails is skipped with "detector unavailable: ...", never a pass or a fail.
+
+| ID | name | value | with `threshold` |
+|---|---|---|---|
+| VOICE-041 | Signal-to-noise ratio (estimate) | estimated signal-to-noise ratio in dB (local; capped at 60) | poor when below the threshold |
+| VOICE-043 | HTTP detector | the number at `score_field` of your service's answer | poor when above (or, with `fail_when: below`, below) the threshold |
+| VOICE-045 | AI-generated speech (Detectif) | Detectif's score 0 to 1; verdict `real` or `fake` | poor when the verdict is `fake` and the score is at or above the threshold |
+| VOICE-047 | Who answered (Detectif) | confidence of the final answer (human, voicemail, ivr, hold, call_screener, ai_agent, announcement, unknown) | no threshold: always informational |
+
+With a threshold, a poor detector result fails the scenario (it gates at `--fail-on any`); an unavailable one leaves the scenario without a verdict (exit code 3 when nothing else failed).
+
 ### Chat metrics
 
 Chat metrics run only when listed in a scenario's `metrics`. With `agent.type: voice` they skip, decided in code, with the reason "chat metric; agent.type is voice".

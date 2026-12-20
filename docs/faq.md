@@ -127,6 +127,26 @@ Yes, with `agent.adapter: realtime` pointed at `ws://localhost:8765/v1/realtime`
 
 Any Hub model that supports the task through one of three routes: an Inference Provider that serves it, a dedicated Inference Endpoint you deploy, or locally with `impulse-evals[hf-local]`. Many voice models are not served by any hosted provider; local voice models can be slow on a laptop CPU; some have non-commercial licences (shown by `impulse models hf`) ([Hugging Face](hugging-face.md)).
 
+### What is the fastest way to see Impulse work?
+
+`impulse run examples/config.yaml --dry-run` (no model, no key) proves the install. For a real run with a simulated caller and a judge, follow [the 5-minute example](quickstart-5-minutes.md): one model, hosted or Ollama, and two short scenarios.
+
+### impulse doctor shows FAIL. What now?
+
+Read the "How to fix:" lines under the summary: each failed row has a plain-language fix (the command to set a missing key in PowerShell and bash, the extra to install, the server to start). Run `impulse doctor` again until it ends with "All checks passed."
+
+### Can my platform call Impulse over HTTP?
+
+Yes: `impulse serve` (extra `server`) is a small self-hosted API for one team. Start runs of the configs in its folder, poll their status, download `report.html` or `run.json`, and upload production calls (redacted on the server, like `impulse dataset import`) ([API server](api-server.md)).
+
+### Why does Impulse not run the deepfake check on my test calls?
+
+Impulse's simulated caller and your agent's text-to-speech are both synthetic, so a deepfake detector always calls them "fake". That is noise, not a finding. Run it on real call recordings (`impulse dataset detect`), or set `audio` with `allow_synthetic_audio: true` if you really want it ([Detectors](detectors.md)).
+
+### Does my call audio leave my machine?
+
+Only with a Detectif detector or an HTTP detector enabled: then the recordings go to that service. Text redaction does not apply to audio. Impulse asks Detectif not to keep the audio (`store_audio=false`, `record=false`) ([Detectors](detectors.md)).
+
 ### Can I use Hugging Face models as the judge?
 
 Yes: `huggingface/<provider>/<org>/<model>` through LiteLLM, with your own `HF_TOKEN`. Small or local judges are weaker and can give false passes or failures; use a strong judge for release gates and calibrate a small one first ([Calibration](calibration.md)).

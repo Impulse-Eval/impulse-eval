@@ -61,11 +61,14 @@ Combine them, e.g. `pip install "impulse-evals[local,pipecat] @ git+https://gith
 | `voice` | sounddevice, pydub (plus audioop-lts on Python 3.13+) | converting agent audio that is not WAV (pydub, with ffmpeg) |
 | `livekit` | livekit, livekit-api, livekit-protocol | the LiveKit adapter |
 | `pipecat` | pipecat-ai 1.12.x (capped below 1.13 until a newer release is tested) | the Pipecat adapter |
-| `dev` | pytest-asyncio, ruff, mypy | working on Impulse itself |
+| `realtime` | websockets 13 or newer | the Realtime adapter (`adapter: realtime`, [Realtime adapter](realtime-adapter.md)) |
+| `hf-local` | transformers, soundfile, huggingface_hub | the local route of the Hugging Face voice provider ([Hugging Face models](hugging-face.md)); install `torch` yourself |
+| `server` | FastAPI, uvicorn, python-multipart | `impulse serve` ([API server](api-server.md)) |
+| `dev` | pytest-asyncio, ruff, mypy, and the `server` packages | working on Impulse itself |
 
 On Windows, if `torch` or `livekit` fail to import with a missing `vcruntime140_1.dll`, install the latest Microsoft Visual C++ Redistributable (x64), then open a new shell ([Troubleshooting](troubleshooting.md)).
 
-Success: `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, and `calibrate` (verified).
+Success: `impulse --help` lists the commands `run`, `report`, `compare`, `doctor`, `init`, `generate`, `convert-failure`, `calibrate`, `dataset`, `scenario-pack`, `models` and `serve`.
 
 ### 2. Make a dry run
 
@@ -95,6 +98,8 @@ Dry run: --fail-on is not applied.
 The exit code is 0. "6 passed" here only means the config and the deterministic checks work: the warning (also in the report header) says the judge checks were skipped. Impulse created `.impulse/` in the current directory, with a `.gitignore` that keeps it out of version control.
 
 The six scenarios cover several markets. Four are Indian: Hindi sales, English recruitment and clinic booking, and a Hinglish loan reminder. `support_order_status_us` is in US English, and `cita_clinica_mx` in Mexican Spanish.
+
+Want a real run with a judge in five minutes before setting up your own agent? See [The 5-minute example](quickstart-5-minutes.md).
 
 ### 3. Open the report
 

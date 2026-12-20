@@ -292,6 +292,28 @@ Production datasets that feed `impulse run` ([Production datasets](production-da
 
 Built-in packs ([Scenario packs](scenario-packs.md)): a list of pack names, or mappings with `name`, optional `language` and `variant`. `code-switching` needs `variant: spanglish` or `variant: hinglish`. `barge-in` is planned and is a config error today.
 
+### detectors
+
+Optional audio detectors ([Detectors](detectors.md)); none by default. A list; every entry has `detector` and the common keys:
+
+| key | default | meaning |
+|---|---|---|
+| `detector` | required | `snr`, `http`, `detectif_deepfake`, `detectif_call_answer` |
+| `enabled` | `true` | `false` keeps the entry without running it |
+| `name` | none | label in the report |
+| `threshold` | none | none = report-only; a number makes the result count (see the detector). There is no built-in threshold |
+| `audio` | `agent` (snr), `recording` (http), none (Detectif) | what it hears in `impulse run`: `agent`, `caller`, `recording` |
+
+- `http`: `url` (required, http or https, no credentials or key in it), `api_key_env`, `auth_header` (`Authorization`), `file_field` (`file`), `form` (`{}`), `score_field` (`score`), `label_field`, `flag_labels` (`[]`), `fail_when` (`above` or `below`), `timeout_s` (60), `max_retries` (2), `max_concurrent` (2), `idempotency_key` (`true`).
+- `detectif_deepfake` and `detectif_call_answer`: `allow_synthetic_audio` (`false`; required with `audio`), `remote_channel` (0 or 1, stereo recordings), `max_per_minute` (10), `max_concurrent` (3), `max_retries` (3), `base_url`.
+  - Deepfake: `store_audio` (`false`), `min_speech_s` (2, at least 2), `timeout_s` (300), `threshold` 0 to 1.
+  - Call answer: `record` (`false`), `language` (`en` or `hi`), `min_confidence` (0.8, at least 0.8), `timeout_s` (180, at least 120); no `threshold`.
+- Environment: `DETECTIF_API_KEY` (Detectif), and the variable named by an `http` detector's `api_key_env`; all are redacted from every output.
+
+### impulse serve
+
+`impulse serve` reads no `config.yaml` key of its own. Its bearer token comes from the environment variable `IMPULSE_SERVER_TOKEN` (redacted from every output); its options are command-line flags ([CLI reference](cli.md#impulse-serve)).
+
 ### pytest plugin options
 
 The Impulse pytest plugin reads pytest ini options, not `config.yaml`: `impulse_config`, `impulse_fail_on`, `impulse_scenarios` and `impulse_inconclusive` ([CI and pytest](ci-and-pytest.md#pytest-plugin)).

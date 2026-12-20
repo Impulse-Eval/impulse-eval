@@ -64,8 +64,20 @@ DOC_PAGES = [
     "faq.md",
     "verified-setups.md",
     "changelog.md",
+    # The pages of the next feature set (final docs pass).
+    "quickstart-5-minutes.md",
+    "production-datasets.md",
+    "scenario-packs.md",
+    "realtime-adapter.md",
+    "hugging-face.md",
+    "ci-and-pytest.md",
+    "api-server.md",
+    "detectors.md",
 ]
-SUBCOMMANDS = ("init", "doctor", "generate", "run", "report", "compare", "convert-failure", "calibrate")
+SUBCOMMANDS = (
+    "init", "doctor", "generate", "run", "report", "compare", "convert-failure", "calibrate",
+    "dataset", "scenario-pack", "models", "serve",
+)
 PYTHON_SENTENCE = "Requires Python 3.11 or newer (tested on 3.11, 3.12 and 3.14). Python 3.10 is not supported."
 MD_HEADER = "<!-- SPDX-License-Identifier: Apache-2.0 -->"
 MODEL_PATTERNS = ("claude-", "gemini-", "gpt-")

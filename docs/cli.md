@@ -49,6 +49,7 @@ Words used on this page: TTS is text-to-speech, and STT is speech-to-text.
 | `impulse dataset` | imports production calls (redacted locally), turns them into scenarios, triages and clusters them |
 | `impulse scenario-pack` | lists and shows the built-in scenario packs |
 | `impulse models hf` | finds Hugging Face Hub models for a role, with the routes that can run them |
+| `impulse serve` | starts the self-hosted API (extra `server`) |
 
 ### Exit codes
 
@@ -110,7 +111,7 @@ impulse doctor [CONFIG]
 - The agent, by adapter:
   - generic: the entrypoint imports, and where the system prompt comes from;
   - `adapter: pipecat`: `pipecat.evals` is importable (eval mode), the connection in the configured mode receives `bot-ready`, and whether the bot answers `get_system_prompt` (an `INFO` row);
-  - `adapter: livekit`: the `livekit` extra and the API key and secret variables (the connection itself is not checked);
+  - `adapter: livekit`: the `livekit` extra, the API key and secret variables, and that the LiveKit server answers (a TCP connect to `agent.livekit.url`); the agent joining a room is not checked;
   - `adapter: custom`: the `agent adapter` row, `PASS custom adapter {module}:{attr} imported (a subclass of AgentInterface)` or `FAIL` with the loading error. The class is imported, never created. An `INFO` row `agent connection` says "not checked by impulse doctor (custom adapter)";
   - `adapter: http`: the `agent http` row, a plain TCP connection to the turn URL's host and port with nothing sent (`PASS reachable: {url}` or `FAIL cannot connect to {url}: {error}`). When `api_key_env` is set, an `HTTP agent key` row says whether that variable is set. An `INFO` row `agent connection` says "the turn endpoint is not called by impulse doctor", since a turn can have side effects.
 - Voice providers, when the config has `voice_config`. `litellm` is checked like `openai_compatible`: the TTS row synthesizes a short phrase, and the STT row transcribes it.
@@ -118,10 +119,25 @@ impulse doctor [CONFIG]
 - Hugging Face models (judge, simulator, `provider: huggingface` voice): the model exists on the Hub, its task fits the role, the route can serve it, `HF_TOKEN` is set, valid and allowed to call Inference Providers, a gated model's licence is accepted, local libraries and model size against memory, and the model card's languages against the scenario languages (an `INFO` warning). It never makes a paid call or downloads a model ([Hugging Face](hugging-face.md)).
 - Noise simulation (experimental), only when a `noise` block is set: an `INFO` row `noise simulation` that says the feature is experimental and lists the noise levels (or that noise is ignored in text mode), and one row per noise file, `noise file {name}`. It is `PASS` with the sample rate, channels and length; `FAIL` when the sample rate is outside 8000 to 192000 Hz; and adds an `INFO` row when the rate is below 16000 Hz or the file is shorter than 1 s ([Voice testing](voice-testing.md#noise-simulation-experimental)).
 
+Rows added in this release:
+
+| row | status | what it checks |
+|---|---|---|
+| `key <NAME>` | FAIL / INFO | a key that is set but wrapped in quotes, has a line break or space inside, or is a placeholder (FAIL; INFO when it still works: every model using it passed its ping, or the HTTP or Realtime adapter strips it); spaces at either end (INFO). The value is never shown |
+| `dataset <name>` | PASS / FAIL / INFO | each `datasets:` file read with the dataset validator: the number of valid calls; FAIL when it cannot be read or holds no valid call; INFO with the first problems (line numbers and field names) when records are skipped |
+| `audio conversion` | PASS / INFO | voice mode: pydub, `audioop-lts` (Python 3.13+) and ffmpeg, needed only for MP3, OGG or FLAC audio. Never FAIL |
+| `livekit server` | PASS / FAIL | `adapter: livekit`: a TCP connect to the host and port of `agent.livekit.url` (no room is joined; the agent joining a room is not checked) |
+| `realtime extra` | PASS / FAIL | `adapter: realtime`: websockets 13 or newer |
+| `detector VOICE-0nn (<detector>)` | PASS / FAIL / INFO | each enabled `detectors:` entry: report-only or its threshold, its key variable set or not, `store_audio` / `record` ([Detectors](detectors.md)); plus a `DETECTIF_API_KEY` row (set or not, never its value) for a Detectif detector |
+| `API server (impulse serve)`, `IMPULSE_SERVER_TOKEN` | PASS / FAIL / INFO | only when the `server` extra is installed or the token is set: the extra, and the token (FAIL when shorter than 16 characters; never its value) |
+| `python version` | INFO | Python newer than the tested versions (3.11 to 3.14) |
+
+`impulse doctor` makes no paid call beyond the existing 5-token model pings (and the voice provider round trip for HTTP voice providers).
+
 Result:
 
-- No `FAIL` row: `All checks passed.` and exit code 0.
-- Otherwise: `{n} check(s) failed. Fix every FAIL row, then run impulse doctor again.` and exit code 2.
+- No `FAIL` row: `All checks passed.` and exit code 0. When only `INFO` rows have advice, "Suggestions:" lists it.
+- Otherwise: `{n} check(s) failed. Fix every FAIL row, then run impulse doctor again.`, then "How to fix:" with one plain-language fix per failed row (`- <check>[, <check>...]: <what to do>`; rows with the same fix share a line), and exit code 2.
 - In Pipecat eval mode the check connects to the bot like a run does. So it also sets FULL function call reporting on the bot ([Adapters](adapters.md#pipecat)).
 
 ### impulse generate
@@ -386,10 +402,12 @@ Production call datasets ([Production datasets](production-datasets.md)). Every 
 | `impulse dataset triage NAME` | `--system-prompt FILE` or `--config FILE` (one is required), `--sample N`, `--min-confidence X` (default 0.6), `--yes` |
 | `impulse dataset label NAME [CALL_ID failed\|passed]` | `--accept-above X`, `--include-passed` |
 | `impulse dataset cluster NAME` | `--method llm\|keywords` (default llm), `--config FILE`, `--yes` |
+| `impulse dataset detect NAME --config FILE` | `--sample N`, `--yes` |
 
 - Models: the primary model from `--config`, else `IMPULSE_MODEL_PRIMARY` or `.impulse/config.toml` (as for `impulse generate`).
 - LLM steps print a cost estimate first and ask on a terminal (`--yes` skips the question; without a terminal they go on).
-- Triage results are suggestions with a confidence, never final labels; a malformed or low-confidence answer is "needs review".
+- Triage results are suggestions with a confidence, never final labels; a malformed or low-confidence answer is "needs review". With `--config FILE` and `detectif_call_answer` enabled in it, calls that reached voicemail, an IVR or hold queue, or an announcement become `not_agent_failure` with no judge call.
+- `impulse dataset detect` runs the enabled `detectors:` of FILE on each call's recording ([Detectors](detectors.md)). It prints what will be sent and asks on a terminal (`--yes` skips), and writes `.impulse/datasets/NAME/detectors.json` (findings, never labels). Exit code 0 when the checks ran (unavailable detectors are listed as such); 2 when FILE enables no detector or no call has a recording that can be found.
 
 New options on other commands:
 
@@ -415,6 +433,28 @@ impulse models hf --task llm|stt|tts [--provider NAME] [--search TEXT] [--langua
 - Each line shows the routes that can run the model (the Inference Providers serving it now, and `local` when it runs with `impulse-evals[hf-local]`), its languages, its licence and whether it is gated.
 - Works without a token; `HF_TOKEN` is sent when set. Answers are cached for 10 minutes in `.impulse/cache/hf/`.
 - Exit code 0, or 2 when the Hub cannot be reached ([Hugging Face](hugging-face.md)).
+
+### impulse serve
+
+```bash
+impulse serve [--host 127.0.0.1] [--port 8787] [--root .] [--max-concurrent-runs 1] [--max-upload-mb 50] [--run-timeout 3600] [--allow-no-token]
+```
+
+The self-hosted API ([API server](api-server.md)); needs `pip install "impulse-evals[server]"`. Token: `IMPULSE_SERVER_TOKEN`.
+
+| option | default | meaning |
+|---|---|---|
+| `--host` | `127.0.0.1` | address to listen on |
+| `--port` | `8787` | port (`0`: any free port) |
+| `--root` | `.` | project folder (configs; `.impulse/` for runs and datasets) |
+| `--max-concurrent-runs` | `1` | runs at the same time |
+| `--max-upload-mb` | `50` | largest dataset upload |
+| `--run-timeout` | `3600` | seconds before a run is stopped |
+| `--allow-no-token` | off | listen on a non-loopback address without a token (unsafe) |
+
+- Exit code 2 when the extra is missing, `--root` is not a folder, or a non-loopback `--host` has no token without `--allow-no-token`.
+- `POST /datasets` takes `overwrite=true` to replace an existing dataset (409 otherwise).
+- `impulse run --dry-run` with a `detectors:` block adds "Detectors ..." lines: the checks and audio minutes per detector.
 
 ## Next steps
 
