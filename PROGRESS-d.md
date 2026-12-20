@@ -12,8 +12,11 @@ Branch `feat/api-detectors` (worktree `impulse-wt-d`), based on `integration` at
 
 - Step 29b: `detectors/detectif.py` (Aletheia VOICE-045, Noesis VOICE-047, streamed answers, 429 backoff, shared limiter), `detectors/datasets.py` (Noesis classifier for triage, `impulse dataset detect`), `detectors/notice.py`, `detectors/checks.py`, `cli_detectors.py`, triage hook in `cli_datasets.py`, notice in `cli.run_command`, packs `deepfake-caller` / `outbound-answering`, `docs/detectors.md`, `changes/d.md`; `tests/test_detectif.py` (47).
 
+- Independent review of the diff (fresh-eyes subagent) and fixes (33a6ace): loopback Host / cross-site Origin checks without a token, last run-ID line plus run.json check, upload overwrite (409) and one import at a time, 413 for chunked bodies, crash = `error`; threshold detectors need voice mode (config error), Noesis 409 retry, malformed Noesis final answers = unavailable, partial reads of long recordings, per-loop limiters.
+- Full suite on 3.12 before the review fixes: 5057 passed, 18 skipped.
+
 ## Next
-- Independent review of the diff; full suite on 3.11, 3.12, 3.14.
+- Full suite on 3.12, 3.11, 3.14 (one at a time), then the final report.
 
 ## Last commit
 - (see git log)
