@@ -15,8 +15,10 @@ Branch `feat/api-detectors` (worktree `impulse-wt-d`), based on `integration` at
 - Independent review of the diff (fresh-eyes subagent) and fixes (33a6ace): loopback Host / cross-site Origin checks without a token, last run-ID line plus run.json check, upload overwrite (409) and one import at a time, 413 for chunked bodies, crash = `error`; threshold detectors need voice mode (config error), Noesis 409 retry, malformed Noesis final answers = unavailable, partial reads of long recordings, per-loop limiters.
 - Full suite on 3.12 before the review fixes: 5057 passed, 18 skipped.
 
+- Full suite after the review fixes (one at a time): 3.12 5070 passed / 18 skipped; 3.11 5070 / 18; 3.14 5070 / 18.
+
 ## Next
-- Full suite on 3.12, 3.11, 3.14 (one at a time), then the final report.
+- Nothing: Track D is done. Report sent to the lead.
 
 ## Last commit
 - (see git log)
