@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """LLM calls of the dataset features (scenario extraction, replay fit checks, triage, clustering).
 
 Every call goes through ``DatasetLLM.ask``, which calls ``litellm.acompletion`` through the module

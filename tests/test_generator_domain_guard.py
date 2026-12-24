@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 9: domain guard (SPEC.md section 11).
 
 ``domains.detect_domain(text)``: the domain with the most DISTINCT keyword hits (whole-word,

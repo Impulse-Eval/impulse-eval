@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Privacy and security
 
 This page says exactly what data leaves your machine when you run Impulse, how keys are handled, and what the files it writes contain.

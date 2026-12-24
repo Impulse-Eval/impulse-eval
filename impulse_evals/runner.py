@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Runner: orchestrates the scenarios of one run (SPEC.md sections 7, 9, 10, 12-15, 17).
 
 ``await run(config, *, dry_run=False, concurrency=1, adapter_factory=None) -> RunResult``

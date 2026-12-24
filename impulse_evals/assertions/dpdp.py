@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``dpdp`` pack: India DPDP Act 2023 (METRICS.md section 4.1). Criteria copied word for word.
 
 Technical signal only. Not legal certification. The ``regulation_ref`` strings are informational;

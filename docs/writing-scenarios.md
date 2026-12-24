@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Writing scenarios
 
 A scenario describes one simulated conversation: who calls, in which language, what they want, and which checks Impulse runs on the result.

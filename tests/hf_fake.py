@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Offline fakes for the Hugging Face tests (Track B, Step 14): the Hub models API (an
 ``httpx.MockTransport``) and ``huggingface_hub.InferenceClient``. Nothing reaches the network.
 

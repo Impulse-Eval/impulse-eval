@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Voice testing
 
 Voice mode tests your agent with real audio: the simulated caller's words become speech, and your agent's audio is transcribed back to text.

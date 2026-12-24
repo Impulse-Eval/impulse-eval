@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Pipecat adapter (SPEC.md sections 8.2 and 9; optional extra ``pipecat``).
 
 Impulse connects to a RUNNING Pipecat bot as a client and speaks RTVI, Pipecat's client/server message

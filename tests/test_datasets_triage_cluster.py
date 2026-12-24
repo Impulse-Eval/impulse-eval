@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """impulse dataset triage / label / cluster, and the call-answer classifier hook (Track A, steps 15, 17)."""
 
 import asyncio

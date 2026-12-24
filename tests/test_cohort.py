@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 6: per-language cohorts (SPEC.md section 15; cohort.build_cohorts).
 
 Cohorts group scenario results by ``(transcript.language, transcript.accent)``; they are never

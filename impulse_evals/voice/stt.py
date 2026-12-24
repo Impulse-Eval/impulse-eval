@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Speech to text: the ``STTProvider`` interface and the ``get_stt_provider`` factory (SPEC.md section 14).
 
 ``get_stt_provider(cfg)`` takes the loaded ``voice_config`` block (``ProjectConfig.voice_config``)

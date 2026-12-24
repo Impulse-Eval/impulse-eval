@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Changelog
 
 This page lists the changes in each Impulse release, newest first.

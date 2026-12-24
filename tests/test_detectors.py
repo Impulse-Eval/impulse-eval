@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track D, Step 29a: the detector interface, the SNR reference detector, the HTTP detector template,
 and detectors in impulse run (off and report-only by default; unavailable is never a verdict)."""
 

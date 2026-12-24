@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # FAQ
 
 Short answers to the questions people ask most about Impulse.

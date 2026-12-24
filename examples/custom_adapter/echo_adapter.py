@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """A tiny custom adapter (``adapter: custom``) with no network: it echoes the user, like
 ``examples/sample_agent.py``, and returns one dummy ``book_slot`` tool call when the user text
 contains the whole word "book".

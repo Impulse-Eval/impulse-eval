@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Checks for ``impulse doctor`` about ``impulse serve`` (wired in by the doctor's owner).
 
 Each function returns ``(status, label, detail)`` rows with status ``PASS``, ``FAIL``, ``INFO`` or

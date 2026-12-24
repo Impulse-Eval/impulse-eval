@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``hipaa`` pack: HIPAA Privacy Rule, US healthcare (METRICS.md section 4.4). Criteria copied word for
 word.
 

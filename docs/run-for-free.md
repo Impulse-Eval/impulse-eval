@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Run Impulse for free
 
 This guide runs Impulse with no API key: Ollama serves the language models, and open speech models run inside the Impulse process.

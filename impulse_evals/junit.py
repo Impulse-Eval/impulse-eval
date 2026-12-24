@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """JUnit XML for ``impulse run --junit-xml PATH`` (one test case per scenario).
 
 The file has one ``<testsuites>`` element with one ``<testsuite>`` (the run) and one ``<testcase>``

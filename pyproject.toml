@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

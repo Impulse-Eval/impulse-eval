@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, A1 (DEFECT-8): the Pipecat adapter keeps a timed-out turn; ``agent.pipecat.turn_timeout_s``
 (FIXES-ROUND-3-SPEC.md section A1).
 

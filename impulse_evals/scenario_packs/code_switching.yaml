@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Built-in scenario pack: callers who switch between two languages mid-sentence. There is no default
 # variant: choose one (spanglish or hinglish) in config.yaml. Pass criteria are judged against the
 # agent's own system prompt, including any language rules it sets.

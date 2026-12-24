@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Setup checks for ``impulse doctor`` (Step 7, easier setup), and a plain-language fix for each row.
 
 The rows are ``(status, check, detail)`` tuples (``cli._Row`` fields), status PASS / FAIL / INFO:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Imported datasets under ``.impulse/datasets/<name>/`` (relative to the current directory).
 
 Only the redacted, normalised copy is stored (``calls.jsonl``), plus ``manifest.json`` (source,

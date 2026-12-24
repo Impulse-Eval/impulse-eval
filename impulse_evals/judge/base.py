@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Judge plugin API (SPEC.md sections 12 and 18.1).
 
 A judge reads one transcript and one criterion and returns a ``JudgeVerdict``. Metrics and

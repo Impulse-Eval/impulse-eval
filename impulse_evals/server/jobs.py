@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The run queue of ``impulse serve``.
 
 Every run is ``python -m impulse_evals run <config> --reporter all ...`` started in the server root:

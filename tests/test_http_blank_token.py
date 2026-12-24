@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, B4-rev (decided after the fix-up; FIXES-ROUND-3-SPEC.md "B1 decisions", last
 sentence): an HTTP adapter bearer token that is blank after stripping (environment variable or
 config.toml ``[keys]``) is the missing-key ``ConfigError`` at ``agent.http.api_key_env``:

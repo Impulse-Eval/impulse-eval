@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Reports: JSON and one self-contained HTML file (SPEC.md section 16).
 
 - ``write_json(run, path)`` writes ``RunResult.model_dump_json(indent=2)`` (UTF-8, one trailing

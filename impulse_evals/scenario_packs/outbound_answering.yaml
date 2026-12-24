@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Built-in scenario pack (Track D): outbound calls answered by a machine, not a person. The agent
 # calls out (direction: outbound, the agent speaks first); the "callee" is a voicemail greeting, a full
 # mailbox, a spoken menu or a call screener, played as text (and as Impulse's text-to-speech voice in

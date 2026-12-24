@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 11: ``runner.run`` in voice mode (SPEC.md sections 7, 9, 13, 14, 15; METRICS.md VOICE-011).
 
 Voice mode is on when ``voice_config`` exists. Per user turn: simulator text -> TTS -> ``send(text,

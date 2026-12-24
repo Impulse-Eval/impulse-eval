@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 9: generator metric lists by mode (SPEC.md section 11).
 
 The generation prompt lists the text-mode metric IDs, or with ``--voice-mode`` the voice-mode IDs.

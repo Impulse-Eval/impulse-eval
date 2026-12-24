@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Compliance assertion plugin API (SPEC.md sections 13 and 18.1; METRICS.md section 4).
 
 - ``Assertion``: base class of every compliance rule. ``id`` is the full ``pack.rule_id``.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 name: Feature request
 description: Suggest a new feature or an improvement.
 title: "[feature] <short description>"

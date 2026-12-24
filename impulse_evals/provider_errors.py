@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """One-line texts for LLM provider errors (FIXES-ROUND-2-SPEC.md A7, DEFECT-6).
 
 ``provider_error_text(exc)`` turns an exception raised by LiteLLM (its class is defined in the

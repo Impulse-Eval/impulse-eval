@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 11: ``config.yaml`` changes from the pre-Stage-B source read (SPEC.md sections 8.2 and 9;
 DECISIONS.md decisions D2 and D11).
 

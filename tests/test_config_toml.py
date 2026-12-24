@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 1: `.impulse/config.toml` loading (SPEC.md section 8.1; load_toml / TomlConfig, section 18.1)."""
 
 import logging

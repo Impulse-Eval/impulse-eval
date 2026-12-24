@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Audio helpers for detectors, on top of ``impulse_evals.voice.audio_utils`` (numpy, stdlib wave;
 other formats through pydub + ffmpeg when the ``voice`` extra is installed).
 

@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Concepts
 
 This page explains Impulse's core ideas: scenarios, the simulated caller, adapters, the judge, metrics, assertions, and when a scenario passes.

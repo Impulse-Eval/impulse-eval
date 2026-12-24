@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Failure clustering: group a dataset's failed calls into named failure modes.
 
 ``cluster_with_llm`` sends the failed calls (call ID, failure note, a short excerpt; redacted) to the

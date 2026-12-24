@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The FastAPI application of ``impulse serve`` (docs/api-server.md).
 
 Endpoints: ``GET /health`` (no token needed), ``POST /runs``, ``GET /runs``, ``GET /runs/{id}``,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """HTTP adapter: ``agent.adapter: http`` (FIXES-ROUND-3-SPEC.md B4).
 
 An agent in any language behind three JSON endpoints (``agent.http`` in config.yaml): ``url`` (one

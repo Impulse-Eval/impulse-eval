@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 4, M2 (FINAL-TEST.md audit, 2026-11-02): a failure AFTER the conversation ended does not
 discard the evaluation.
 

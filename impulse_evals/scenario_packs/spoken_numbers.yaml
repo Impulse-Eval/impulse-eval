@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Built-in scenario pack: phone numbers, IDs and order numbers spoken the way real callers say them.
 # Every number here is fictional (555 numbers, made-up IDs). Pass criteria are judged against the
 # agent's own system prompt: an agent whose job never needs a number passes by handling the request

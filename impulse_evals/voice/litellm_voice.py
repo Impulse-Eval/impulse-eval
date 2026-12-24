@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``litellm`` voice provider: speech to text and text to speech through LiteLLM (FIXES-ROUND-3-SPEC.md
 B2 and B2-rev).
 

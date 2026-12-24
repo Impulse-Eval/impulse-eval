@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Judge prompt texts (SPEC.md sections 4 and 12). Copied word for word from the spec; do not edit."""
 
 from __future__ import annotations

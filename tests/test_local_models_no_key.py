@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 8: local models never require a key (SPEC.md section 8.1).
 
 Model strings starting with ``ollama/`` or ``ollama_chat/``, and any role with an ``api_base``

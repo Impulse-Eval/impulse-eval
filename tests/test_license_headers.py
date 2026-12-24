@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """SPDX licence headers and licence metadata (SPEC.md section 5.1).
 
 Everything in the repository is under the Apache License 2.0: every Python file starts with the

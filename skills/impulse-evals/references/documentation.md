@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Impulse Evals: complete documentation
 
 Every page of the Impulse Evals 0.1.0 documentation in one file: the README, all pages under `docs/`, and the roadmap.

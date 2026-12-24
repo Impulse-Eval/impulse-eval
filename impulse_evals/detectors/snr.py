@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """VOICE-041: a local signal-to-noise ratio (SNR) estimate, the reference detector.
 
 The signal is cut into 20 ms frames; the noise level is the 10th percentile of the frame powers and

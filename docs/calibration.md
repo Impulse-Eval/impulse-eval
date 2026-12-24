@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Calibration
 
 Calibration measures how often the judge agrees with your own pass or fail labels, so you know how far to trust it.

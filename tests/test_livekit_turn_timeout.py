@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 2, A6 (DEFECT-2): LiveKit turn timeout; the tool calls of a timed-out turn are kept
 (FIXES-ROUND-2-SPEC.md).
 

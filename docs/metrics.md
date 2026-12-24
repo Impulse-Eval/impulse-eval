@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Metrics
 
 This page mirrors [METRICS.md](../METRICS.md), the normative definition of every metric Impulse computes, with each judge criterion quoted exactly as the judge receives it.

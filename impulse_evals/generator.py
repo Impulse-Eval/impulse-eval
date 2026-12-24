@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Scenario generator and domain guard (SPEC.md section 11).
 
 The primary model reads the agent's system prompt and writes test scenarios as YAML. The answer is

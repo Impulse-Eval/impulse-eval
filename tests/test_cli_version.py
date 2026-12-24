@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``impulse --version`` prints the installed package version and exits 0."""
 
 from importlib.metadata import version

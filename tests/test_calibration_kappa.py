@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 10: calibration (SPEC.md section 15).
 
 ``calibration.cohen_kappa(a, b)``: Cohen's kappa of two label lists (no sklearn); 1.0 when observed

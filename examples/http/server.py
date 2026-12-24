@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """A standard-library echo agent behind the HTTP adapter's three endpoints, for local testing only.
 
     python examples/http/server.py            # listens on http://localhost:8080

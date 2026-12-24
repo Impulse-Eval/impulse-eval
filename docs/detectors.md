@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Detectors
 
 Detectors are optional audio checks (a local signal-to-noise estimate, any HTTP detection service, and the Detectif deepfake and call-answer services) whose results appear in the report but never change pass or fail unless you set a threshold.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Compliance packs load lazily (SPEC.md section 13; section 20 "no pack import").
 
 Phase 3: no dpdp import without a listed dpdp assertion; the dpdp rules themselves (METRICS.md 4.1).

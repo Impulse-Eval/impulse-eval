@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track B, Step 13: Hugging Face models as judge and simulator through LiteLLM (bring your own token).
 
 LiteLLM is mocked (``mock_llm``); no Hugging Face call is made. The optional live smoke test at the

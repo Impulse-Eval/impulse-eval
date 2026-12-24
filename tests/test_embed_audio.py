@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 7: audio in the HTML report (SPEC.md section 16; reporter.render_html).
 
 ``render_html(run, embed_audio=True, run_dir)`` embeds each WAV file named by ``Turn.audio_path``

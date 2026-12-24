@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 8: ``impulse init`` profiles and the language rule (SPEC.md sections 8.1 and 17).
 
 Interactive answers are fed through ``CliRunner`` input, one line per question (contract logged in

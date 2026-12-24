@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track S, Step 7 (easier setup): the setup checks ``impulse doctor`` adds (``impulse_evals/doctor_checks.py``)
 and the plain-language fix printed for each row.
 

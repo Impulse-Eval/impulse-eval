@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track S, Step 7: the 5-minute example (``examples/quickstart/``, docs/quickstart-5-minutes.md).
 
 * The agent (``quickstart_agent.py``) is plain rules: unit tests drive it turn by turn, with the

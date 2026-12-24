@@ -1,10 +1,11 @@
-!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Feature audit
 
 Combined at Merge 1 (2026-12-20): the lead's Step 1 inventory of `main` (1fd5158), then each track's audit of its own steps (A, B, C at Merge 1; D, S in the final session). The per-track files are removed in the final step.
 
 ## Lead inventory (main, before the build)
-Feature audit (Step 1), lead inventory
+### Feature audit (Step 1), lead inventory
 
 Repo: `Impulse-Eval/impulse-eval` (from `git remote -v`; use it wherever the spec says `<org>/<repo>`).
 Base: `main` at `1fd5158`, version 0.1.0 (unpublished). Audited 2026-12-19.
@@ -50,7 +51,7 @@ Notes that apply to every track:
 
 ## Track A
 
-Feature audit, Track A (Steps 3, 5, 15, 17)
+### Feature audit, Track A (Steps 3, 5, 15, 17)
 
 Base: `main` at `1fd5158`. Audited 2026-12-19 in worktree `impulse-wt-a` (branch `feat/datasets`).
 Repo slug: `Impulse-Eval/impulse-eval`.
@@ -77,7 +78,7 @@ Repo slug: `Impulse-Eval/impulse-eval`.
 
 ## Track B
 
-Feature audit, Track B (Steps 11, 13, 14)
+### Feature audit, Track B (Steps 11, 13, 14)
 
 Worktree `impulse-wt-b`, branch `feat/realtime-hf`, base `main` at `1fd5158`. Audited 2026-12-20.
 Lead audit: `../impulse-build/FEATURE-AUDIT.md`.
@@ -147,7 +148,7 @@ Not confirmed (built against our own documented format, TODO in code, ROADMAP en
 
 ## Track C
 
-Feature audit, Track C (QA / SDET workflows: steps 19, 21, 23, 25)
+### Feature audit, Track C (QA / SDET workflows: steps 19, 21, 23, 25)
 
 Branch `feat/qa-ci`, based on `main` at `1fd5158`. Audited 2026-12-20. Repo slug: `Impulse-Eval/impulse-eval`.
 
@@ -173,7 +174,6 @@ Notes for this track:
 
 ## Track D
 
-!-- SPDX-License-Identifier: Apache-2.0 -->
 ### Feature audit, Track D (Steps 27, 29)
 
 Worktree `impulse-wt-d`, branch `feat/api-detectors`, based on `integration` at `4dcdac8` (Tracks A, B and C merged). Audited 2026-12-20. Repo slug: `Impulse-Eval/impulse-eval`.
@@ -235,7 +235,6 @@ Not used: Noesis WebSocket stream (`wss://api.noesis.detectif.ai/v1/detect/strea
 
 ## Track S
 
-!-- SPDX-License-Identifier: Apache-2.0 -->
 ### Feature audit, Track S (Step 7: easier setup)
 
 Worktree `impulse-wt-s`, branch `feat/setup`, based on `integration` at `4dcdac8` (Tracks A, B and C

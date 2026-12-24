@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # API server
 
 `impulse serve` runs a small self-hosted HTTP API (application programming interface) so another service, such as your voice agent platform, can start Impulse runs, read their reports and upload production calls.

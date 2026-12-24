@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Tiny echo-style agent for `impulse run --dry-run`, the docs, and the tests (SPEC.md section 8.2).
 
 Generic adapter entrypoint: ``sample_agent:respond`` with the signature ``(user_text, history)``.

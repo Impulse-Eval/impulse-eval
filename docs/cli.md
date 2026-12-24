@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # CLI reference
 
 This page lists every `impulse` command with its arguments, flags, defaults, output, and exit codes, as built in this release.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Generic adapter (SPEC.md sections 8.2 and 9): the PRIMARY adapter.
 
 ``agent.entrypoint = "module:function"`` names a Python function with the signature

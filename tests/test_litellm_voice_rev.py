@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, B2-rev: the LiteLLM voice provider after the Stage D review
 (FIXES-ROUND-3-SPEC.md section "B2-rev"; review findings V1, V2, V3, V4, V9).
 

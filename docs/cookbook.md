@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Cookbook
 
 These recipes adapt the example scenarios in `examples/`, from India, the US and Mexico, to your own agent.

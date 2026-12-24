@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Data models (SPEC.md section 7). Field names, types, and defaults are normative.
 
 ``AgentTool``, ``ToolCall``, ``MetricResult``, and ``ScoreResult`` are defined in the plugin API

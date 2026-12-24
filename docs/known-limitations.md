@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Known limitations
 
 This page lists every documented limitation of Impulse 0.1.0 in one place, each with a one-line workaround and a link to the full explanation.

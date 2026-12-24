@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 4, L15 (FINAL-TEST.md): sensitive keys are redacted in tool-call ARGUMENTS too.
 
 The runner stores every tool call's ``arguments`` with the value of every sensitive key (the same key

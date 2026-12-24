@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Detectif providers (REST only; formats confirmed from the live docs, see FEATURE-AUDIT.md, Track D).
 
 - ``DeepfakeDetector`` (VOICE-045, Aletheia): ``POST {base_url}/v1/deepfake/detect``, multipart

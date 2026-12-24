@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 1: data models (SPEC.md section 7) and the scenario pass logic (compute_passed)."""
 
 import pytest

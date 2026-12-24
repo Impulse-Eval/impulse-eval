@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Replay mode: send a recorded caller's turns verbatim, and stop as "diverged" when they no longer fit.
 
 ``ReplaySimulator`` stands in for the simulated caller of a scenario with ``replay`` turns. Its first

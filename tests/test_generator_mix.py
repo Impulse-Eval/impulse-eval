@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 9: ``generator.allocate_mix`` (SPEC.md section 11).
 
 ``allocate_mix(count)`` splits ``count`` generated scenarios 30/25/25/20 into

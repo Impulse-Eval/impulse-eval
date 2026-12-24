@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The notice shown the first time a Detectif detector is used in a folder: call audio leaves the
 machine. Recorded in ``.impulse/.detectif_notice_shown`` (git-ignored with the rest of .impulse/)."""
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 13: judge-size and context-length warnings (SPEC.md section 12).
 
 * Small judge: when the primary judge model string contains a parameter count <= 14B

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Metric plugin API (SPEC.md sections 12, 13, and 18.1; METRICS.md section 0).
 
 - ``Metric``: base class of every metric. ``JudgeMetric``: base class of judge-based metrics.

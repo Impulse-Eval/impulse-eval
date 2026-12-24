@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Simulated caller (SPEC.md section 10).
 
 An LLM plays the user. ``Simulator`` builds the SPEC.md section 10 system prompt (the ``{seed_line}``

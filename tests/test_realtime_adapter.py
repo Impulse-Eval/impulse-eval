@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track B, Step 11: ``agent.adapter: realtime`` (OpenAI Realtime protocol over WebSocket).
 
 Every test talks to ``tests/realtime_fake.py``: a scripted Realtime-compatible WebSocket server on

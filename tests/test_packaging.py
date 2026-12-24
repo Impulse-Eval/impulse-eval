@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Audit batch 3 (AUDIT.md finding 49, maintainer decision #49): what the built distributions hold.
 
 The wheel and the sdist are built once per module, offline, from the repository into ``tmp_path``

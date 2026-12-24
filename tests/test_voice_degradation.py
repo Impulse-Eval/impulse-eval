@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 11: graceful degradation and latency honesty in voice mode (SPEC.md sections 14.1, 14.3, 15;
 METRICS.md section 0 and VOICE-015).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The ``detectors:`` block of ``config.yaml`` (docs/detectors.md). Imports only pydantic.
 
 Every detector is **off by default** (an empty list) and **report-only by default**: without

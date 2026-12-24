@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # The 5-minute example (docs/quickstart-5-minutes.md): Harbor Bistro's phone line, a rule-based agent
 # in quickstart_agent.py (no model, no network), tested in text mode with two short scenarios.
 #

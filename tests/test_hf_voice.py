@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track B, Step 14: the ``huggingface`` voice provider (speech-to-text and text-to-speech) on its three
 routes (Inference Providers, Inference Endpoints, local), route resolution, and its errors.
 

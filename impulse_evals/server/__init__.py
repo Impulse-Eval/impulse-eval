@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Self-hosted, single-tenant HTTP API for Impulse (``impulse serve``; docs/api-server.md).
 
 Needs the ``server`` extra (``pip install "impulse-evals[server]"``: FastAPI, uvicorn,

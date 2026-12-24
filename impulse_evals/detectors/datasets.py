@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Detectors on imported production calls (calls with an ``audio_path``).
 
 - ``NoesisCallAnswerClassifier``: Track A's ``CallAnswerClassifier`` for ``impulse dataset triage``,

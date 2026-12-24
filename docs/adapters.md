@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Adapters
 
 An adapter connects Impulse to the agent you test, and this page shows how to choose, configure, and write one.

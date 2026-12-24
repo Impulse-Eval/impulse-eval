@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Reading the report
 
 This page walks through each part of the HTML report that `impulse run` writes, and how to use it to find and hear what went wrong.

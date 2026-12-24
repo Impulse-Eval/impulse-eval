@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Dataset calls -> scenarios, replay with the "diverged" outcome, and impulse run integration
 (Track A, step 3). The PII tests use a fake LLM that records every request."""
 

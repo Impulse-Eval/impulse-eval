@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Shared fixtures for the Impulse Evals test suite (SPEC.md section 18).
 
 Stage B owns this file; builders never edit it. Every test runs offline:

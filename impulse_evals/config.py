@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Load and validate ``config.yaml`` and ``.impulse/config.toml`` (SPEC.md sections 8.1 and 8.2).
 
 ``load_config`` validates structure and every SPEC.md section 8.2 rule, but it never imports the

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Impulse Evals as a composite GitHub Action. Not yet run on GitHub Actions: its shell steps were
 # tested locally with bash (tests/test_github_action.py). See docs/ci-and-pytest.md#github-action.
 #

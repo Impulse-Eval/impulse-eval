@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 2: judge messages carry the agent's system prompt and the safety floor (SPEC.md sections 4 and 12)."""
 
 import pytest

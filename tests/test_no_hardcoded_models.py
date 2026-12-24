@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 0: no hardcoded model version strings in source code (SPEC.md section 0, rule 5)."""
 
 import io

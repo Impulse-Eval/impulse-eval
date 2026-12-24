@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The composite GitHub Action (build spec step 25): ``action.yml`` at the repository root, and
 ``impulse_evals.github_summary`` (the JUnit job summary and annotations).
 

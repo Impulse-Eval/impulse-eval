@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``impulse run --dry-run``: how many detector checks and how much audio a real run would use.
 
 One check per scenario (``--repeat`` copies and dataset scenarios included: the caller passes the

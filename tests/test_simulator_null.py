@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 5: the simulated caller survives None / empty / whitespace LLM output (SPEC.md section 10).
 
 ``Simulator(model, options, persona_style)``; ``await next_turn(scenario, summary, turns)`` makes one

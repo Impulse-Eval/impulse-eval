@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # The 5-minute example
 
 This page runs a complete Impulse test, simulated caller and judge included, against a small example agent in about five minutes.

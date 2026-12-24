@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Judge calibration against human labels (SPEC.md section 15; ``impulse calibrate DIR``).
 
 Input: a folder with one JSON file per item (every ``*.json`` file directly in the folder, read in

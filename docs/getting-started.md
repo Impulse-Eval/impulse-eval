@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Getting started
 
 This guide takes you from install to a dry run, your models, and a first real run, then points Impulse at your own agent.

@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Claude skill
 
 This page shows how to give Claude Code, Codex or the Claude apps the Impulse Evals skill, so a coding agent can set up, run and read Impulse the same way you would by hand.

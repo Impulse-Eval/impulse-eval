@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Which roles use a Hugging Face model, and how (no network, no heavy import).
 
 A role uses Hugging Face when:

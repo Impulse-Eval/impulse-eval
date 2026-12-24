@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The ``impulse`` command line (SPEC.md sections 8.1, 15, 16, and 17).
 
 Commands: ``init``, ``doctor``, ``run``, ``report``, ``compare``, ``generate``, ``convert-failure``,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``openai_compatible`` voice provider: any server with the OpenAI audio API shape (SPEC.md section 14.1).
 
 * TTS: ``POST {base_url}/audio/speech`` with JSON ``model``, ``input``, ``voice`` (when set) and

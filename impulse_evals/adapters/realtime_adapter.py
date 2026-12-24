@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Realtime adapter: ``agent.adapter: realtime`` (Track B, Step 11; extra ``impulse-evals[realtime]``).
 
 Impulse connects as a CLIENT to any server that speaks the OpenAI Realtime protocol over WebSocket:

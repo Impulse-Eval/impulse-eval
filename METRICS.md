@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Impulse Evals — METRICS.md (normative)
 
 Every metric and compliance rule used by Impulse is defined here. Frozen for v0.1.0 build.

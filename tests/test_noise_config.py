@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Noise simulation (EXPERIMENTAL): config.yaml keys and validation (SPEC.md sections 7 and 8.2).
 
 - ``voice_config.noise`` is the default for every scenario; ``scenarios[i].noise`` replaces it as a

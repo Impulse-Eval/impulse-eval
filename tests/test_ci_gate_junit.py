@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """CI-friendly output (build spec step 19): ``impulse_evals.gate`` (outcome per scenario, exit code)
 and ``impulse run --junit-xml``.
 

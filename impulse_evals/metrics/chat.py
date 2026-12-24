@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Chat metrics (METRICS.md section 3; SPEC.md sections 7 and 13). Criterion texts copied word for word.
 
 CHAT metrics run only when a scenario lists them in ``metrics`` (an empty list means the universal

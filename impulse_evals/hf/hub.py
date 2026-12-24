@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The Hugging Face Hub models API over ``httpx`` (documented REST endpoints; no ``huggingface_hub``
 import, so tests mock it with an ``httpx`` transport).
 

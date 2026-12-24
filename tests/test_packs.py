@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 12: the ``rbi_kyc``, ``trai_dlt`` and ``hipaa`` compliance packs (METRICS.md section 4;
 SPEC.md sections 7, 12, 13).
 

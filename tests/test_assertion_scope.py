@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 2, A2 (DEFECT-7): each compliance assertion is judged only on its own criterion
 (FIXES-ROUND-2-SPEC.md section A2).
 

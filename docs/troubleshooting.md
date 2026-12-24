@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Troubleshooting
 
 This page lists the messages Impulse prints when something is wrong, what causes each one, and how to fix it.

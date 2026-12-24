@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Noise simulation (EXPERIMENTAL) in the HTML report (SPEC.md section 16).
 
 Read from ``CallTranscript.metadata["impulse_noise"]`` and the per-turn ``impulse_voice`` records, so

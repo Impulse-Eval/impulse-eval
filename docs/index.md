@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Impulse Evals documentation
 
 These pages show how to install Impulse Evals (formerly PULSE), point it at your agent, run it for free, and read its report.

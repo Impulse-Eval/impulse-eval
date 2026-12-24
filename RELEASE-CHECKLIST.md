@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Release checklist (impulse-evals on PyPI)
 
 For the maintainer. Nothing here has been run against PyPI or TestPyPI: the build and `twine check` were run locally only (see "Verified" at the end). Run every command from the root of a clean clone, on the commit you want to release.

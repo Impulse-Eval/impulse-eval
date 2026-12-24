@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Built-in scenario packs: ready-made scenarios for problems voice developers report.
 
 Packs (YAML files next to this module):

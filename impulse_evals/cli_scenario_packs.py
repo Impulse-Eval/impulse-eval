@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``impulse scenario-pack list`` / ``show``: the built-in scenario packs (docs/scenario-packs.md).
 
 ``show`` prints a pack's scenarios as YAML that can be pasted under ``scenarios:`` (or use the pack

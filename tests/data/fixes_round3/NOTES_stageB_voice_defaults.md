@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Fixes round 3, Stage B notes: B2 (LiteLLM voice provider) and B5 (neutral pack defaults)
 
 New test files: `tests/test_litellm_voice.py` (B2), `tests/test_neutral_defaults.py` (B5).

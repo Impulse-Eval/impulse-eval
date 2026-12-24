@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Audio helpers for the voice pipeline (SPEC.md sections 5 and 14).
 
 WAV files are read and written with the standard library ``wave`` module; mixing down to mono and

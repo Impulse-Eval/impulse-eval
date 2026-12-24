@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Local PII redaction (impulse_evals.pii) used by dataset import."""
 
 import pytest

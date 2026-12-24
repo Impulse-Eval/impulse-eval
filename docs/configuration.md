@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Configuration
 
 This page documents every key of the two files Impulse reads: `config.yaml` for your project and `.impulse/config.toml` for your keys, models and defaults.

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Optional audio detectors (docs/detectors.md): a plugin interface and the built-in detectors.
 
 Off by default (no ``detectors:`` block) and report-only by default (no ``threshold``): results are

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """LiveKit Agents and Pipecat transcript files as call records.
 
 The shapes below were confirmed from the installed package sources (livekit-agents 1.9.6 and

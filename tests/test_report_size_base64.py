@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 4, O4 (FINAL-TEST.md): the embedded-audio size warning counts the base64 text on the page.
 
 ``render_html(..., embed_audio=True)`` embeds WAV files as ``data:audio/wav;base64,...``; base64 is a third

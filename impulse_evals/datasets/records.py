@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Call records: the normalised form of one imported production call (docs/production-datasets.md).
 
 The canonical on-disk shape is Impulse JSONL, one call per line::

@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Contributing
 
 Contributions are welcome, and this page explains how to set up a development environment, the rules every change follows, and how licensing works for contributions.

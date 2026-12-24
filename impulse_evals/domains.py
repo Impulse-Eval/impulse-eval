@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Domain tables (SPEC.md section 11): default assertions, metrics, and ``max_turns`` per domain,
 plus the domain-guard keyword lists and ``detect_domain``.
 

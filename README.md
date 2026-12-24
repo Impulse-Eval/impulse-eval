@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Impulse Evals
 
 **Automated voice-to-voice testing, tool-call verification, and CI gates for AI agents.**

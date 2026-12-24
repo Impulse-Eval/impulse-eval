@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Built-in scenario pack: callers in noisy places. Uses the experimental noise simulation
 # (voice_config.noise / scenario noise): it needs voice mode, and is ignored with a warning in text
 # mode. A lower snr_db is noisier. Pass criteria are judged against the agent's own system prompt.

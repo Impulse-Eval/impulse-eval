@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Noise simulation (EXPERIMENTAL): the mixer in ``impulse_evals.voice.noise`` (SPEC.md section 14.4).
 
 ``mix_noise(clean_wav, settings, *, seed, turn, noise_source=None) -> NoiseMix`` mixes background

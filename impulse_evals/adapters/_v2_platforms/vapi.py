@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Vapi connector: stub only, planned for v2 (SPEC.md section 2). Every entry point raises NotImplementedError."""
 
 from __future__ import annotations

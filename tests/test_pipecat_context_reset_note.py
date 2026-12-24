@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 4, O1 (FINAL-TEST.md audit, 2026-11-02): say so when Impulse resets a Pipecat eval bot.
 
 In eval mode with ``agent.system_prompt`` set, the adapter sends ``eval-context`` with that prompt before

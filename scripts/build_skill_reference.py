@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Rebuild skills/impulse-evals/references/documentation.md from README.md, docs/ and ROADMAP.md.
 
 Run from anywhere:
@@ -63,6 +64,7 @@ ORDER = [
 
 HEADER = (
     "<!-- SPDX-License-Identifier: Apache-2.0 -->\n"
+    "<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->\n"
     "# Impulse Evals: complete documentation\n"
     "\n"
     "Every page of the Impulse Evals 0.1.0 documentation in one file: the README, all pages under `docs/`, "
@@ -71,7 +73,7 @@ HEADER = (
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,5}) (.*)$")
-SPDX = re.compile(r"^<!--\s*SPDX-License-Identifier:.*?-->\s*\n", re.S)
+SPDX = re.compile(r"^(?:<!--\s*SPDX-[A-Za-z-]+:.*?-->\s*\n)+", re.S)
 NAV = re.compile(r"\n---\n\n<!-- docs-nav -->\n.*\Z", re.S)
 LINK = re.compile(r"(?<!!)\[((?:[^\]\\]|\\.)*)\]\(([^)\s]+)\)")
 CODE_SPAN = re.compile(r"(`+[^`]*?`+)")

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Tool call outcome detection from common result shapes (FIXES-ROUND-2-SPEC.md A1.1, DEFECT-1).
 
 ``infer_success(call) -> ToolCall`` returns a copy of ``call`` (never a mutation) with ``success``

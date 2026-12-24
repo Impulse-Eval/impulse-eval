@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The pytest plugin (build spec step 23): entry point ``pytest11`` ``impulse``, the ``impulse``
 fixture, and opt-in collection of scenarios as test items (``--impulse-scenarios``).
 

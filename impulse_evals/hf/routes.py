@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Route resolution for the Hugging Face voice provider (``voice_config.{stt,tts}.route``).
 
 ``auto`` picks, in order: an Inference Provider that serves this model for this task (read at run time

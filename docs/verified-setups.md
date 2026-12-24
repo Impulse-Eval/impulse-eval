@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Verified setups
 
 This dated table lists only the setups the maintainer has actually run end to end, and the TEMPLATE row shows what each entry records.

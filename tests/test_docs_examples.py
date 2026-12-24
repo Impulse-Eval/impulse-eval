@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 14: documentation checks (SPEC.md sections 5.1, 17, 21; maintainer decisions in DECISIONS.md).
 
 Written before ``docs/`` exists; every test fails until phase 14 writes the docs.

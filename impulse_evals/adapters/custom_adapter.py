@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Custom adapters from config: ``agent.adapter: custom`` (FIXES-ROUND-3-SPEC.md B3).
 
 ``agent.entrypoint = "module:Class"`` (dots allowed after the colon for a nested attribute) names a

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Failed call -> one scenario through the primary model: the engine shared by ``impulse
 convert-failure`` (one stored run result) and ``impulse dataset to-scenarios`` (many production calls).
 

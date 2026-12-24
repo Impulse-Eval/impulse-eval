@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """HTTP plumbing for detectors, and VOICE-043, the vendor-neutral HTTP detector template.
 
 ``RateLimiter``: at most ``max_concurrent`` requests at once and ``max_per_minute`` started in any

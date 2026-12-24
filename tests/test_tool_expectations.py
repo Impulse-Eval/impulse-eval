@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 3: UNIV-025 expected tool calls (METRICS.md section 1), its config rules (SPEC.md section 8.2),
 the tool expectation models, and the sample agent's dummy tool call (SPEC.md section 8.2)."""
 

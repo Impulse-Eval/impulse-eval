@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Every role on Hugging Face: the speech-to-speech pipeline is the agent under test, Inference Providers
 # serve the judge and the simulator, and Hugging Face models speak the caller and transcribe the agent.
 # NOT tested end to end; each part is tested on its own with mocked Hugging Face services.

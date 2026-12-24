@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 11, AUDIT batch 2 (findings 12 and 15): eval mode with the real ``EvalChannel``
 (``PipecatAdapter(config)`` with no ``channel_factory``) against ``websockets`` servers on 127.0.0.1
 (an ephemeral port, started by each test). No other network, no LLM.

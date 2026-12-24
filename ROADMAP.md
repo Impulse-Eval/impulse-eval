@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Roadmap
 
 This page lists what is planned for Impulse after 0.1.0, so you can see where it is going and tell us what matters to you.

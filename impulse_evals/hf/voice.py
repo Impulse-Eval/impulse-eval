@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The ``huggingface`` voice provider: ``voice_config.stt`` / ``voice_config.tts`` with
 ``provider: huggingface`` (Track B, Step 14).
 

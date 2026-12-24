@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Detectors in ``impulse run``: called by the runner once per scenario, after the judge.
 
 Nothing happens without a ``detectors:`` block (the default), and nothing in a dry run. Each enabled

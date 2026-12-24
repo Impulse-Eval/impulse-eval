@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The Impulse pytest plugin (entry point ``pytest11``: ``impulse = impulse_evals.pytest_plugin``).
 
 pytest loads it in every session where impulse-evals is installed, so importing this module loads

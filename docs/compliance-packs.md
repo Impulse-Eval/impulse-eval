@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Compliance packs
 
 Compliance packs are optional judge-based checks for regulated industries, listed per scenario as `pack.rule_id` assertions, whose results are technical signals only.

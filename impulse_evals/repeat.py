@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``impulse run --repeat N``: run every scenario N times, then report a pass rate per scenario and
 flag flaky ones.
 

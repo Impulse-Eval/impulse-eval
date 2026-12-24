@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The 5-minute example agent: the phone line of Harbor Bistro, a fictional restaurant.
 
 No language model and no network: plain Python rules, so the only model calls of a run are Impulse's

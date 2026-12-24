@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Noise simulation (EXPERIMENTAL) in ``runner.run`` (SPEC.md sections 9, 14.4 and 15).
 
 Per user turn in voice mode with noise: simulator text -> TTS (clean) -> mix (noisy) -> ``send(text,

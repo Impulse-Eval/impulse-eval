@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 9: ``impulse generate`` (SPEC.md sections 8.1, 11, and 17).
 
 ``impulse generate --prompt F --domain D --language L --count 11 [--out FILE] [--yes] [--voice-mode]``

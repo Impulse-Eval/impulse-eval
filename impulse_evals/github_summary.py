@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Post ``impulse run --junit-xml`` results in GitHub Actions (used by the composite ``action.yml``).
 
 ``python -m impulse_evals.github_summary JUNIT [--summary FILE] [--max-annotations N]``

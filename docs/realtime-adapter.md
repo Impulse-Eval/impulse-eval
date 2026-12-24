@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Realtime adapter (OpenAI Realtime protocol, Hugging Face speech-to-speech)
 
 The `realtime` adapter tests any voice agent that speaks the OpenAI Realtime protocol over WebSocket, such as the Hugging Face speech-to-speech pipeline or OpenAI's own Realtime API.

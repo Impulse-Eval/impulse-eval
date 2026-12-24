@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Reading call datasets: Impulse JSONL (canonical), CSV, LiveKit and Pipecat transcript files.
 
 ``read_dataset(path, format="auto")`` returns every valid call plus one problem line per bad record

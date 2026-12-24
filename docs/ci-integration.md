@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # CI integration
 
 This page shows how to block a merge with Impulse: `impulse run` and `impulse compare` exit 1 when the problems you choose appear.

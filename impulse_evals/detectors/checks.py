@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Checks for ``impulse doctor`` about the ``detectors:`` block (wired in by the doctor's owner).
 
 ``detector_doctor_rows(cfg)`` returns ``(status, label, detail)`` rows (``PASS`` / ``FAIL`` / ``INFO``),

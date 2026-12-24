@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 8: ``impulse run`` / ``impulse report`` exit codes and outputs (SPEC.md sections 15-17).
 
 Exit codes: 0 success; 1 when the ``--fail-on`` condition is met by a judged problem; 2 usage or

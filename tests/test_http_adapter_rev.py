@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, B3/B4-rev: revisions of the HTTP and custom adapters after the Stage D review
 (FIXES-ROUND-3-SPEC.md "B3/B4-rev", findings R1-R8).
 

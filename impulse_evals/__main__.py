@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``python -m impulse_evals``: the same CLI as the ``impulse`` command (SPEC.md section 17).
 
 Help and usage texts name the program ``impulse``; exit codes and output are the console script's.

@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Scenario packs
 
 Scenario packs are ready-made test scenarios for problems voice developers keep reporting: spoken numbers, callers who mix languages, and noisy lines.

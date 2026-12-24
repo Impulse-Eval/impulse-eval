@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Track B, Step 14: ``impulse doctor`` Hugging Face checks, ``impulse models hf``, the dry-run estimate
 of hosted calls, and the run's "Models used" note. The Hub API and ``InferenceClient`` are fakes
 (``tests/hf_fake.py``); LiteLLM is ``mock_llm``. No network.

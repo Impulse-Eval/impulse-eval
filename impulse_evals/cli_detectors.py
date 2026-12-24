@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``impulse dataset detect``: the enabled detectors on the recordings of imported calls (Track D,
 docs/detectors.md). Registered on ``impulse dataset`` by ``impulse_evals.cli`` (``register``).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Universal metrics (METRICS.md section 1). Criterion and "Skip when" texts are copied word for word.
 
 UNIV-001 ... UNIV-023 are judge-based. UNIV-025 (expected tool calls) is checked by code and never

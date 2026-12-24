@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # CI and pytest
 
 This page shows how to run Impulse as a test step in a pipeline, with JUnit XML, documented exit codes, repeat runs for flaky scenarios, a pytest plugin, and a GitHub Action.

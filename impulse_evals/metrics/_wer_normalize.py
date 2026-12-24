@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Number, letter, date and ID normalisation before WER (FIXES-ROUND-2-SPEC.md A4 as revised by
 "A4-rev"; METRICS.md section 2.1 VOICE-009 / VOICE-011).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Time seam shared by the network adapters (SPEC.md section 9).
 
 Every timeout and grace window of the LiveKit and Pipecat adapters goes through a ``Clock``, so tests

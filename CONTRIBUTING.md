@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Contributing to Impulse Evals
 
 Thank you for helping. The full guide, with every rule a change follows and how licensing works for contributions, is the [Contributing](docs/contributing.md) page of the docs.

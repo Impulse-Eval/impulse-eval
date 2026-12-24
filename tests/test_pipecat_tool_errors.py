@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, A2 (DEFECT-9): a Pipecat tool call that raised is ``success=False`` with its error
 (FIXES-ROUND-3-SPEC.md section A2).
 

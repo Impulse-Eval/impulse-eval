@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Repeat runs and flakiness (build spec step 21): ``impulse run --repeat N`` and ``--pass-rate``.
 
 Every scenario runs N times in one run folder (``name #1`` ... ``name #N``); the pass rate per

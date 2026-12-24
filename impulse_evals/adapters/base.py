@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Adapter plugin API (SPEC.md section 9).
 
 An adapter connects Impulse to the agent under test. The runner calls ``start(scenario)`` once per

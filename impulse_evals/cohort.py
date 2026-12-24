@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Per-language cohorts (SPEC.md section 15).
 
 Scenario results are grouped by ``(transcript.language, transcript.accent)``; cohorts are never

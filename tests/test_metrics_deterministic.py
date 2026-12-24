@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 11 (whole file): voice metrics, ``metrics/voice.py`` (METRICS.md section 2; SPEC.md
 sections 7, 13, 14).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 2: the transcript is delimited and declared untrusted (SPEC.md sections 4 and 12)."""
 
 import pytest

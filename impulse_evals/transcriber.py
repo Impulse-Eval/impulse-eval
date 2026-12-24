@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Transcript formatting and loading (SPEC.md sections 7, 12, and 15).
 
 ``format_transcript`` renders the text the judge reads between the ``<transcript>`` tags:

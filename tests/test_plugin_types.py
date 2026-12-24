@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Plugin API types (SPEC.md sections 5.1, 7, and 18.1).
 
 ``AgentTool``, ``ToolCall``, ``MetricResult``, ``ScoreResult``, and ``MetricContext`` are defined in

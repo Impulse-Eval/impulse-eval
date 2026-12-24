@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Architecture
 
 This page describes how the Impulse package is organised and how a run flows through it, for contributors and for anyone extending it.

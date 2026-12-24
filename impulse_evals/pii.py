@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Local PII redaction for imported call data (production datasets).
 
 ``PiiRedactor`` replaces personal data in free text with typed placeholders such as ``[PHONE_1]`` or

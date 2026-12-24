@@ -1,4 +1,5 @@
-!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Progress
 
 Combined from the per-track files PROGRESS-a, -b, -c (Merge 1) and PROGRESS-d, -s (final session). The per-track files are removed in the final step.
@@ -14,7 +15,7 @@ Combined from the per-track files PROGRESS-a, -b, -c (Merge 1) and PROGRESS-d, -
 
 ## Track A
 
-Track A progress (branch feat/datasets)
+### Track A progress (branch feat/datasets)
 
 #### Done
 - Step 1: FEATURE-AUDIT-a.md.
@@ -40,7 +41,7 @@ Track A progress (branch feat/datasets)
 
 ## Track B
 
-Track B progress (Steps 1, 11, 13, 14)
+### Track B progress (Steps 1, 11, 13, 14)
 
 Branch `feat/realtime-hf`, worktree `C:\Users\HP\Desktop\impulse-wt-b`.
 
@@ -74,7 +75,7 @@ Branch `feat/realtime-hf`, worktree `C:\Users\HP\Desktop\impulse-wt-b`.
 
 ## Track C
 
-Track C progress (QA / SDET: steps 19, 21, 23, 25)
+### Track C progress (QA / SDET: steps 19, 21, 23, 25)
 
 Worktree `C:\Users\HP\Desktop\impulse-wt-c`, branch `feat/qa-ci`.
 
@@ -127,7 +128,6 @@ Each is the conservative choice and can be reversed:
 - For the maintainer: time the 5-minute example once with a real model and add a row to docs/verified-setups.md.
 ## Track D
 
-!-- SPDX-License-Identifier: Apache-2.0 -->
 ### Progress, Track D (Steps 27, 29)
 
 Branch `feat/api-detectors` (worktree `impulse-wt-d`), based on `integration` at `4dcdac8`.
@@ -154,7 +154,6 @@ Branch `feat/api-detectors` (worktree `impulse-wt-d`), based on `integration` at
 
 ## Track S
 
-!-- SPDX-License-Identifier: Apache-2.0 -->
 ### Track S progress (Step 7: easier setup)
 
 Branch `feat/setup`, worktree `C:\Users\HP\Desktop\impulse-wt-s`.

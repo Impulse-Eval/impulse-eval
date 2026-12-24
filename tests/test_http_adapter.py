@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, B4: the HTTP adapter, ``agent.adapter: http`` (FIXES-ROUND-3-SPEC.md B4).
 
 * config ``agent.http`` (kept only when ``adapter: http``): ``url`` (required, http:// or https://),

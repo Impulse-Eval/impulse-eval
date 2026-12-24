@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Call-answer classification hook: who (or what) answered a call.
 
 A production dataset often holds calls that never reached a person: voicemail, an IVR menu, or

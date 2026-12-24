@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 # Impulse against the Hugging Face speech-to-speech pipeline (agent.adapter: realtime), with a local
 # judge and simulator through LiteLLM (Ollama) and local caller voice (local_hf).
 # This combination has NOT been tested end to end; every part is tested on its own. See

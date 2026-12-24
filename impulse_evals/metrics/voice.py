@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Voice metrics (METRICS.md section 2; SPEC.md sections 7, 13, and 14).
 
 Criterion and "Skip when" texts are copied word for word from METRICS.md section 2.2.

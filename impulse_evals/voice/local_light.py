@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``local_light`` voice provider: Kokoro ONNX TTS and faster-whisper STT, in-process, no PyTorch
 (SPEC.md section 14; FIXES-ROUND-3-SPEC.md "B1 decisions").
 

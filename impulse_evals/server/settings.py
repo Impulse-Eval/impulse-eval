@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Settings of ``impulse serve``, its bind / token policy, and safe paths inside the server root.
 
 Only the standard library is imported here, so the CLI and ``impulse doctor`` checks can use this

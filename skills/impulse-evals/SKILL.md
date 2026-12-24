@@ -3,6 +3,7 @@ name: impulse-evals
 description: Set up, run, and interpret Impulse Evals (formerly PULSE), the open-source testing framework for AI voice and chat agents (`pip install impulse-evals`, command `impulse`). Use this skill whenever the user mentions Impulse, impulse-evals, PULSE evals, `impulse run`, `impulse doctor`, `impulse dataset`, a `config.yaml` with `agent`/`judge`/`simulator`/`scenarios`/`datasets` blocks, UNIV-/VOICE-/CHAT- metric IDs, compliance rules like `dpdp.consent_before_pii` or `rbi_kyc.*`, or wants to test, evaluate, regression-gate, or load-test a voice agent (LiveKit, Pipecat, an OpenAI Realtime or Hugging Face speech-to-speech server, Vapi, Retell, an HTTP agent, or a Python function) with a simulated caller and an LLM judge, or turn real production calls into tests, even if they don't name Impulse explicitly but are clearly working in an Impulse project.
 ---
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 
 # Impulse Evals
 

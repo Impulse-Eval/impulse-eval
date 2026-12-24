@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """``local_hf`` voice provider: open Hugging Face speech models running in-process (SPEC.md section 14.1).
 
 Free default: no server and no key. Needs the ``local`` extra (``pip install impulse-evals[local]``);

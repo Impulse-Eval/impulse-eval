@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 6: inject_events are modelled but not executed in v1 (SPEC.md sections 7 and 16).
 
 The runner prints the note once per affected scenario to the console, copies the events into

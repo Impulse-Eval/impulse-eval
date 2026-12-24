@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 10: the pytest API in ``impulse_evals.testing`` (SPEC.md sections 15 and 18.1).
 
 ``impulse_check(config_path, scenario_name=None) -> RunResult`` runs a config the way ``impulse run``

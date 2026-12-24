@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Fixes round 3, B1: the light local voice provider ``local_light`` and the ``light`` extra
 (FIXES-ROUND-3-SPEC.md "B1 decisions").
 

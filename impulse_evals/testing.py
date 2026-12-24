@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The pytest API (SPEC.md sections 15 and 18.1).
 
 Use it inside your own pytest tests::

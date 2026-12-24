@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 VITAF Technologies -->
 # Hugging Face models
 
 Impulse can use Hugging Face models in every model role: the judge, the simulator, the caller's voice and the transcription of the agent's audio, with your own Hugging Face token.

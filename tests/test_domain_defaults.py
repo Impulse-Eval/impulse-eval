@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Phase 9: domain defaults (SPEC.md section 11; METRICS.md section 4.5).
 
 ``domains.DOMAIN_DEFAULTS`` (shape recorded in DECISIONS.md "Phase 3 (builder)"): one row per
