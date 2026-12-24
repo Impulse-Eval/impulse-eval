@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
 """The ``huggingface`` voice provider: ``voice_config.stt`` / ``voice_config.tts`` with
-``provider: huggingface`` (Track B, Step 14).
+``provider: huggingface``.
 
 Routes (``hf.routes.resolve_route``, resolved once per provider before the run starts, in
 ``check_language``):

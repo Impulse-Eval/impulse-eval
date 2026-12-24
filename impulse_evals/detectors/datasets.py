@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
 """Detectors on imported production calls (calls with an ``audio_path``).
 
-- ``NoesisCallAnswerClassifier``: Track A's ``CallAnswerClassifier`` for ``impulse dataset triage``,
+- ``NoesisCallAnswerClassifier``: the ``CallAnswerClassifier`` for ``impulse dataset triage``,
   backed by the Detectif call-answer detector. ``configure_triage_classifier`` registers it when
   ``--config`` enables ``detectif_call_answer``; calls that reached voicemail, an IVR / hold queue or
   nobody (a carrier announcement) at or above ``min_confidence`` are then excluded from agent

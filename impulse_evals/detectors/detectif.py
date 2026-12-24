@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Detectif providers (REST only; formats confirmed from the live docs, see FEATURE-AUDIT.md, Track D).
+"""Detectif providers (REST only; formats confirmed from the live docs).
 
 - ``DeepfakeDetector`` (VOICE-045, Aletheia): ``POST {base_url}/v1/deepfake/detect``, multipart
   ``file``, form ``store_audio=false`` by default. Up to 300 s per upload and at least 2 s of speech:

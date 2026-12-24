@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""``impulse doctor`` checks for every configured Hugging Face model (Track B, Steps 13 and 14).
+"""``impulse doctor`` checks for every configured Hugging Face model.
 
 Rows are ``(status, check, detail)`` with status PASS, FAIL or INFO (warnings are INFO rows that start
 with "warning:", never failures). Per role that uses Hugging Face:

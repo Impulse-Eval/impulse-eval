@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""The Claude / Codex skill covers the whole CLI (BUILD-SPEC Step 9).
+"""The Claude / Codex skill covers the whole CLI.
 
 A coding agent that follows ``skills/impulse-evals/SKILL.md`` must get the same results as a person
 running Impulse by hand, so the skill has to mention every top-level command the CLI registers. The

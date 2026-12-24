@@ -65,7 +65,7 @@ DOC_PAGES = [
     "faq.md",
     "verified-setups.md",
     "changelog.md",
-    # The pages of the next feature set (final docs pass).
+    # Feature pages.
     "quickstart-5-minutes.md",
     "production-datasets.md",
     "scenario-packs.md",

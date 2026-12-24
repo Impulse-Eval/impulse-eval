@@ -55,7 +55,7 @@ KNOWN_METRIC_IDS: tuple[str, ...] = (
     "CHAT-001", "CHAT-003", "CHAT-005",
 )
 
-# Track D: the audio detectors' metric IDs (docs/detectors.md). Results come from
+# the audio detectors' metric IDs (docs/detectors.md). Results come from
 # ``impulse_evals.detectors`` (the ``detectors:`` block), not from a scenario's ``metrics:`` list, so
 # they are not in KNOWN_METRIC_IDS; they are listed here so no other metric ever reuses them.
 DETECTOR_METRIC_IDS: tuple[str, ...] = ("VOICE-041", "VOICE-043", "VOICE-045", "VOICE-047")

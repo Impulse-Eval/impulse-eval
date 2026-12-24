@@ -64,7 +64,7 @@ def get_stt_provider(cfg: Any, *, toml: Optional[TomlConfig] = None) -> STTProvi
         from impulse_evals.voice.litellm_voice import LiteLLMSTT
 
         return LiteLLMSTT(block, timeout_s=timeout_s, toml=toml)
-    if provider == "huggingface":   # Track B, Step 14
+    if provider == "huggingface":
         from impulse_evals.hf.voice import HuggingFaceSTT
 
         return HuggingFaceSTT(block, timeout_s=timeout_s, toml=toml)

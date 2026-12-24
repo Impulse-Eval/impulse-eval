@@ -198,8 +198,8 @@ def test_sdist_keeps_what_a_build_needs(dists):
 
 
 # ============================================================================================
-# Track S, Step 7 (PyPI-ready): metadata, extras, entry points, and no planning files from the
-# parallel build (PROGRESS-*.md, FEATURE-AUDIT*.md, changes/, RELEASE-CHECKLIST.md) or local
+# metadata, extras, entry points, and no planning files
+# (PROGRESS*.md, FEATURE-AUDIT*.md, changes/, RELEASE-CHECKLIST.md) or local
 # virtual environments in the sdist.
 # ============================================================================================
 

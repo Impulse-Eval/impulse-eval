@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""impulse dataset import / list / show / remove, the readers, and local redaction (Track A, step 3)."""
+"""impulse dataset import / list / show / remove, the readers, and local redaction."""
 
 import json
 

@@ -721,7 +721,7 @@ def run_command(
     show_notice = not dry_run and _privacy_notice_due()
     if show_notice:   # before the runner sends anything
         _echo(PRIVACY_NOTICE)
-    if not dry_run:   # Track D: Detectif detectors on this run's audio: audio leaves the machine (once)
+    if not dry_run:   # Detectif detectors on this run's audio: audio leaves the machine (once)
         from impulse_evals.detectors.notice import detectif_entries, notice_lines
 
         for line in notice_lines(detectif_entries(cfg, run_audio_only=True)):
@@ -821,12 +821,12 @@ def _finish_run(
         _write_or_exit(lambda: write_junit(junit_xml, data), junit_xml)
         _echo(f"Wrote {junit_xml}")
     if dry_run:
-        from impulse_evals.hf.report import dry_run_lines   # Track B, Step 14: hosted HF calls per role
+        from impulse_evals.hf.report import dry_run_lines   # hosted HF calls per role
 
         # plan.config: the scenarios a real run would run (dataset scenarios and --repeat copies included).
         for line in dry_run_lines(plan.config, toml):
             _echo(_redact(line))
-        # Track D: detector checks and audio minutes (docs/detectors.md); nothing without detectors:.
+        # detector checks and audio minutes (docs/detectors.md); nothing without detectors:.
         from impulse_evals.detectors.estimate import dry_run_lines as detector_dry_run_lines
 
         for line in detector_dry_run_lines(plan.config):
@@ -1243,7 +1243,7 @@ def _livekit_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_Row]:
         for label, name in (("LiveKit API key", livekit.api_key_env), ("LiveKit API secret", livekit.api_secret_env)):
             # The adapter's lookup (SPEC.md section 8.1): the environment variable, then config.toml [keys].
             rows.append(_key_row(label, name, toml))
-    # Track S: the "livekit server" row (doctor_checks.livekit_server_rows) checks the server; a room is not joined.
+    # the "livekit server" row (doctor_checks.livekit_server_rows) checks the server; a room is not joined.
     rows.append(_Row("INFO", "livekit connection", "the agent joining a room is not checked by impulse doctor"))
     return rows
 
@@ -1353,7 +1353,7 @@ async def _voice_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
     audio: Optional[bytes] = None
     try:
         tts = get_tts_provider(voice, toml=toml)
-        if voice.tts.provider == "huggingface":   # Track B: no paid call, no download; see the HF rows
+        if voice.tts.provider == "huggingface":   # no paid call, no download; see the HF rows
             rows.append(_Row("INFO", "voice TTS", "huggingface: model, route and token are checked in the HF rows"))
         elif voice.tts.provider == "local_hf":
             model = tts.model_for(language)
@@ -1371,7 +1371,7 @@ async def _voice_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
         rows.append(_Row("FAIL", "voice TTS", _exception_text(exc)))
     try:
         stt = get_stt_provider(voice, toml=toml)
-        if voice.stt.provider == "huggingface":   # Track B: no paid call, no download; see the HF rows
+        if voice.stt.provider == "huggingface":   # no paid call, no download; see the HF rows
             rows.append(_Row("INFO", "voice STT", "huggingface: model, route and token are checked in the HF rows"))
         elif voice.stt.provider == "local_hf":
             model = stt.model_id()
@@ -1486,7 +1486,7 @@ async def _agent_rows(cfg: ProjectConfig, toml: Optional[TomlConfig]) -> list[_R
         return _custom_rows(cfg)
     if cfg.agent.adapter == "http":
         return await _http_rows(cfg, toml)
-    if cfg.agent.adapter == "realtime":   # Track B, Step 11
+    if cfg.agent.adapter == "realtime":
         from impulse_evals.adapters import realtime_adapter
 
         rows = [_Row(*row) for row in await realtime_adapter.doctor_rows(cfg, redact=_redact)]
@@ -1503,7 +1503,7 @@ def doctor_command(
     ] = None,
 ) -> None:
     """Check Python, the config, model reachability, the agent connection, and voice providers."""
-    from impulse_evals import doctor_checks   # Track S, Step 7: setup checks and fix lines
+    from impulse_evals import doctor_checks   # setup checks and fix lines
 
     rows: list[_Row] = [_python_row()]
     rows.extend(_Row(*row) for row in doctor_checks.python_rows())
@@ -1539,17 +1539,17 @@ def doctor_command(
         rows.extend(asyncio.run(_agent_rows(cfg, toml)))
         rows.extend(asyncio.run(_voice_rows(cfg, toml)))
         rows.extend(_noise_rows(cfg))
-        from impulse_evals.hf.doctor import hf_doctor_rows   # Track B, Steps 13-14
+        from impulse_evals.hf.doctor import hf_doctor_rows
 
         rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in hf_doctor_rows(cfg, toml))
-        # Track S, Step 7: LiveKit server, realtime extra, key shapes, audio tools, dataset files.
+        # LiveKit server, realtime extra, key shapes, audio tools, dataset files.
         passed = [row.check for row in rows if row.status == "PASS"]
         rows.extend(_Row(*row) for row in asyncio.run(doctor_checks.setup_rows(cfg, toml, _redact, passed)))
-        # Track D (final merge): enabled detectors and their keys; no network call.
+        # enabled detectors and their keys; no network call.
         from impulse_evals.detectors.checks import detector_doctor_rows
 
         rows.extend(_Row(status, check, _redact(detail)) for status, check, detail in detector_doctor_rows(cfg))
-    # Track D (final merge): impulse serve, only when the server extra is installed or its token is set,
+    # impulse serve, only when the server extra is installed or its token is set,
     # so a folder that never uses the server gets no extra row.
     from impulse_evals.server.checks import server_doctor_rows
 
@@ -1570,7 +1570,7 @@ def doctor_command(
 
 
 def _print_fixes(title: str, lines: list[str]) -> None:
-    """Track S, Step 7: the plain-language fix of each row, after the summary line (the table rows above
+    """the plain-language fix of each row, after the summary line (the table rows above
     stay one line each, as scripts and tests read them)."""
     if lines:
         _echo(title)
@@ -2236,7 +2236,7 @@ from impulse_evals import cli_scenario_packs as _cli_scenario_packs  # noqa: E40
 _cli_scenario_packs.register(app)
 
 # ------------------------------------------------------------------------------------------------
-# impulse models (Track B, Step 14): model discovery; `impulse models hf --task llm|stt|tts`
+# impulse models: model discovery; `impulse models hf --task llm|stt|tts`
 # ------------------------------------------------------------------------------------------------
 
 from impulse_evals.hf.models_cli import hf_models_command  # noqa: E402 - light: typer, httpx, config
@@ -2250,11 +2250,11 @@ models_app = typer.Typer(
 models_app.command("hf")(_guarded(hf_models_command))
 app.add_typer(models_app, name="models")
 
-# Track D, Step 27: impulse serve (the self-hosted API; FastAPI is imported only when it runs).
+# impulse serve (the self-hosted API; FastAPI is imported only when it runs).
 from impulse_evals import cli_serve as _cli_serve  # noqa: E402
 
 _cli_serve.register(app)
-# Track D, Step 29: impulse dataset detect (detectors on the recordings of imported calls).
+# impulse dataset detect (detectors on the recordings of imported calls).
 from impulse_evals import cli_detectors as _cli_detectors  # noqa: E402
 
 _cli_detectors.register(app)

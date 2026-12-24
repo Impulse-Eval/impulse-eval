@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""impulse serve (Track D, Step 27): the API with FastAPI's TestClient (no real port) and a fake
+"""impulse serve: the API with FastAPI's TestClient (no real port) and a fake
 run executor; one test starts the real subprocess for a dry run."""
 
 import json

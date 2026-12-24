@@ -8,11 +8,38 @@ Stop testing voice agents with manual phone calls or text-only mocks. Impulse Ev
 
 https://github.com/user-attachments/assets/a7272d6c-41a7-4efa-af84-4b815421a5e6
 
-**New:**
+## What's new
 
-- **Turn real failed calls into tests.** `impulse dataset import prod_calls.jsonl --name prod` redacts personal data on your machine, then `impulse dataset to-scenarios prod` turns each failed call into a test that re-enacts the caller (or replays them word for word). Unlabelled calls? `impulse dataset triage` flags suspected failures and `impulse dataset cluster` names the failure modes. See [Production datasets](docs/production-datasets.md).
-- **One command to give Claude Code and Codex the Impulse skill:** `npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex`, then ask your coding agent to set up, run and read Impulse ([Agent skill](docs/skill.md)).
+| | Try it |
+|---|---|
+| **[Production calls as tests](docs/production-datasets.md)**: import real calls, with personal data redacted on your machine, and turn the failures into tests | `impulse dataset import calls.jsonl --name prod` |
+| **[Triage and failure clusters](docs/production-datasets.md#auto-triage)**: find likely failures among unlabelled calls, and name the failure modes | `impulse dataset triage prod --system-prompt system_prompt.txt` |
+| **[Scenario packs](docs/scenario-packs.md)**: spoken phone numbers, mixed languages, noisy lines, deepfake callers, voicemail and phone menus | `impulse scenario-pack list` |
+| **[Realtime agents](docs/realtime-adapter.md)**: any OpenAI Realtime-compatible server, including Hugging Face speech-to-speech | `adapter: realtime` |
+| **[Hugging Face models](docs/hugging-face.md)** for the judge, the caller, speech-to-text and text-to-speech | `impulse models hf --task stt` |
+| **[Flaky-agent checks and JUnit](docs/ci-and-pytest.md)**: repeat runs, a pass rate per scenario, results in your CI test tab | `impulse run config.yaml --repeat 5 --pass-rate 0.8 --junit-xml results.xml` |
+| **[pytest plugin and GitHub Action](docs/ci-and-pytest.md#pytest-plugin)**: run scenarios as tests | `pytest --impulse-scenarios config.yaml` |
+| **[Self-hosted API](docs/api-server.md)**: start runs and fetch reports from your own platform | `impulse serve` |
+| **[Audio detectors](docs/detectors.md)**: noise level, deepfake speech, and who answered the call | `detectors:` in `config.yaml` |
+| **[Setup help](docs/cli.md#impulse-doctor)**: every failed check now says how to fix it | `impulse doctor config.yaml` |
+| **[Skill for Claude Code and Codex](docs/skill.md)**: let your coding agent set up, run and read Impulse | `npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex` |
 
+Every change is in the [changelog](docs/changelog.md).
+## Use it from Claude Code or Codex
+
+One command gives your coding agent the Impulse skill (needs Node.js 22.20 or newer):
+
+```bash
+npx skills add Impulse-Eval/impulse-eval --skill impulse-evals -a claude-code -a codex
+```
+
+Start a new session, then ask in plain words:
+
+- "Set up Impulse for my LiveKit agent and run a dry run."
+- "Import the failed calls in `calls.jsonl` and turn them into tests."
+- "Why did this scenario fail?"
+
+No Node.js? Copy the skill folder from a clone instead: `mkdir -p .claude/skills && cp -r skills/impulse-evals .claude/skills/` for Claude Code, or the same with `.agents/skills` for Codex. More in [Agent skill](docs/skill.md).
 ## Quickstart (no API key needed)
 
 Requires Python 3.11 or newer. The install takes a few minutes (LiteLLM and its dependencies); the dry run then takes seconds.
@@ -48,6 +75,41 @@ impulse run examples/config.yaml      # exit 0 = pass, 1 = --fail-on condition m
 
 **No paid API key?** [Run Impulse for free](docs/run-for-free.md) with Ollama for the language models and local speech models for voice. Hugging Face models work too (judge, simulator, and the caller's voice), with your own `HF_TOKEN` ([Hugging Face](docs/hugging-face.md)). Impulse sends no telemetry; your system prompt and transcripts go only to the providers you configure ([Privacy and security](docs/privacy-and-security.md)).
 
+### Turn real calls into tests
+
+Bring the calls you already have, above all the ones that went wrong:
+
+| Your calls are in | Import them with |
+|---|---|
+| JSONL, one call per line | `impulse dataset import calls.jsonl --name prod` |
+| CSV, one row per turn | `impulse dataset import calls.csv --name prod` |
+| LiveKit chat history or session reports | `impulse dataset import livekit_calls/ --name prod --format livekit` |
+| Pipecat context messages or bot logs | `impulse dataset import pipecat_logs/ --name prod --format pipecat` |
+| Vapi, Retell or anything else | convert them to JSONL first ([how to](docs/production-datasets.md)) |
+
+A call in JSONL looks like this. Only `call_id` and `turns` are required:
+
+```json
+{"call_id": "c-102", "outcome": "failed", "failure_note": "said the date was changed without calling the tool", "language": "en-US", "turns": [{"speaker": "caller", "text": "Please move my delivery to Friday. My number is 415 555 0134."}, {"speaker": "agent", "text": "Sure, done!"}]}
+```
+
+Phone numbers, emails, card and ID numbers, one-time codes and addresses are replaced on your machine (`[PHONE_1]`) before anything is stored or sent to a model. Names and audio are not redacted.
+
+```bash
+impulse dataset show prod                                               # what was imported and what was redacted
+impulse dataset to-scenarios prod --system-prompt system_prompt.txt     # one test per failed call (uses your primary model)
+impulse dataset to-scenarios prod --mode replay                         # or replay the caller's exact words (no model needed)
+```
+
+Then add the dataset to your `config.yaml`, and it runs with your other scenarios:
+
+```yaml
+datasets:
+  - name: prod
+    path: calls.jsonl
+```
+
+All the details, including triage of unlabelled calls: [Production datasets](docs/production-datasets.md).
 ## Why Impulse Evals?
 
 | | |
@@ -94,7 +156,7 @@ Version `0.1.0`, the first public release (alpha). Dates and versions are in [Ve
 
 - **Verified:** real runs with hosted Gemini models against a LiveKit agent and a Pipecat `-t eval` bot, in text and voice; the HTTP adapter; the light local voice; the dry run and the test suite.
 - **Experimental:** noise simulation. Its mixer, config and report are verified offline, not yet against a live agent.
-- **New in this release, covered by offline tests only:** production datasets, the Realtime adapter, Hugging Face models and voice, `impulse serve`, the detectors (Detectif included), the pytest plugin and the GitHub Action (not yet run on GitHub's runners).
+- **New in this release, covered by offline tests only:** production datasets, the Realtime adapter, Hugging Face models and voice, `impulse serve`, the detectors (Detectif included), the pytest plugin and the GitHub Action (the action itself has not run on GitHub's runners yet).
 - **Not verified:** the free path with Ollama models, `local_hf` speech, LiveKit Cloud, the 5-minute example with a real model, and any other model or provider.
 
 ## Contributing

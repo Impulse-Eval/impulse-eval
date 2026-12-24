@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Hugging Face connections for every model role (Track B, Steps 13 and 14).
+"""Hugging Face connections for every model role.
 
 - ``hf.config``: which roles use a Hugging Face model, the model id and route of each, and the token
   (``HF_TOKEN``: environment, then ``.impulse/config.toml`` ``[keys]``, then the token ``hf auth login``

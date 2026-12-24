@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Dataset calls -> scenarios, replay with the "diverged" outcome, and impulse run integration
-(Track A, step 3). The PII tests use a fake LLM that records every request."""
+"""Dataset calls -> scenarios, replay with the "diverged" outcome, and impulse run integration. The PII tests use a fake LLM that records every request."""
 
 import asyncio
 import json
@@ -256,7 +255,7 @@ def test_dry_run_counts_dataset_scenarios_and_estimates_llm_calls(dataset, impul
 
 
 def test_dry_run_estimate_counts_repeats(dataset, impulse_project, cli):
-    """Merge 1 (Track A x Track C): --repeat N multiplies the dataset LLM-call estimate."""
+    """--repeat N multiplies the dataset LLM-call estimate."""
     import re
 
     config = _dataset_config(impulse_project)

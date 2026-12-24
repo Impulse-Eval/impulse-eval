@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Track S, Step 7 (easier setup): the setup checks ``impulse doctor`` adds (``impulse_evals/doctor_checks.py``)
+"""the setup checks ``impulse doctor`` adds (``impulse_evals/doctor_checks.py``)
 and the plain-language fix printed for each row.
 
 * Every FAIL row gets a fix line, printed after the summary line ("How to fix:"), so the table rows stay
   one line each (other doctor tests parse them).
 * Keys that are set but cannot work as pasted (quotes, line breaks, placeholders) are FAIL rows that
   never show the value.
-* Dataset files go through Track A's ``validate_dataset_file``: FAIL with its error, INFO with the first
+* Dataset files go through ``validate_dataset_file``: FAIL with its error, INFO with the first
   problems (line numbers and field names; never the record's values).
 * Audio tools (pydub, ffmpeg) are INFO only; the LiveKit server gets a TCP connect (patched here).
 No network: models are ``mock_llm``; the TCP connect is replaced.
@@ -312,7 +312,7 @@ def test_python_rows():
 
 
 # ============================================================================================
-# Dataset files (Track A's validate_dataset_file)
+# Dataset files (validate_dataset_file)
 # ============================================================================================
 
 GOOD_CALL = {
@@ -481,7 +481,7 @@ def test_livekit_server_row_fails_when_unreachable_or_unset(monkeypatch):
 
 
 # ============================================================================================
-# Final merge: Track D's rows (detectors, impulse serve) with Track S's fix lines
+# Rows of the detectors and impulse serve, with their fix lines
 # ============================================================================================
 
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Track D, Step 29b: the Detectif providers (deepfake / Aletheia, call answer / Noesis), mocked with
+"""the Detectif providers (deepfake / Aletheia, call answer / Noesis), mocked with
 httpx.MockTransport (no real Detectif call): streamed Noesis answers, 429s, timeouts, malformed JSON;
 the call-answer classifier in impulse dataset triage; impulse dataset detect; the new packs."""
 

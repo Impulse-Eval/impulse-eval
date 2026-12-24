@@ -60,3 +60,9 @@ Thumbs.db
 # Packaged skill (build it locally; never commit it)
 impulse-evals-skill.zip
 *.zip
+
+# Local planning notes (never commit them)
+/PROGRESS*.md
+/FEATURE-AUDIT*.md
+/RELEASE-CHECKLIST.md
+/changes/

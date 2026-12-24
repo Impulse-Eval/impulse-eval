@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""``impulse serve``: the self-hosted API (docs/api-server.md). Track D, Step 27.
+"""``impulse serve``: the self-hosted API (docs/api-server.md).
 
 Registered on the main app by ``impulse_evals.cli`` (``register``). FastAPI and uvicorn come from the
 ``server`` extra and are imported only when the command runs.

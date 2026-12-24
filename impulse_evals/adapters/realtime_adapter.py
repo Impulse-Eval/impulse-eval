@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Realtime adapter: ``agent.adapter: realtime`` (Track B, Step 11; extra ``impulse-evals[realtime]``).
+"""Realtime adapter: ``agent.adapter: realtime`` (extra ``impulse-evals[realtime]``).
 
 Impulse connects as a CLIENT to any server that speaks the OpenAI Realtime protocol over WebSocket:
 OpenAI's own Realtime API, or the Hugging Face ``speech-to-speech`` pipeline started with
 ``speech-to-speech serve`` (``ws://127.0.0.1:8765/v1/realtime``). The server is the agent under test;
 Impulse never chooses or ships its models. WebRTC is out of scope. Event names and audio formats were
-confirmed against the OpenAI Realtime reference and the speech-to-speech sources (FEATURE-AUDIT.md, Track B).
+confirmed against the OpenAI Realtime reference and the speech-to-speech sources.
 
 Per scenario (one WebSocket connection per scenario):
 

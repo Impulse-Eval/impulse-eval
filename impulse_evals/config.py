@@ -36,13 +36,13 @@ from impulse_evals.assertions.base import PACK_RULE_IDS as PACK_RULE_IDS
 from impulse_evals.metrics.base import KNOWN_METRIC_IDS
 from impulse_evals.models import AgentTool, NoiseSettings, Scenario
 
-# Production datasets (Track A): the datasets: block, checked by load_config, read by impulse run.
+# Production datasets: the datasets: block, checked by load_config, read by impulse run.
 from impulse_evals.datasets.source import DatasetSource, check_dataset_sources
 
-# Built-in scenario packs (Track A): the scenario_packs: list, expanded by load_config.
+# Built-in scenario packs: the scenario_packs: list, expanded by load_config.
 from impulse_evals.scenario_packs import ScenarioPackRef, expand_scenario_packs
 
-# Audio detectors (Track D): the detectors: block, off and report-only by default (docs/detectors.md).
+# Audio detectors: the detectors: block, off and report-only by default (docs/detectors.md).
 from impulse_evals.detectors.config import DetectorConfig, detector_config_problems
 
 # ------------------------------------------------------------------------------------------------
@@ -111,7 +111,7 @@ NOISE_HTTP_TEXT_ONLY_WARNING = (
 )
 
 STANDARD_KEY_NAMES = ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "IMPULSE_VOICE_API_KEY")
-# Track D: secrets of the API server and the detector integrations, redacted like the keys above
+# secrets of the API server and the detector integrations, redacted like the keys above
 # (4+ characters, whatever their length; see secret_values / static_key_names).
 INTEGRATION_KEY_NAMES = ("IMPULSE_SERVER_TOKEN", "DETECTIF_API_KEY")
 
@@ -201,7 +201,7 @@ class HTTPConfig(BaseModel):
     _reject_boolean_timeout = field_validator("turn_timeout_s", mode="before")(_reject_boolean_seconds)
 
 
-# --- Realtime adapter (OpenAI Realtime protocol over WebSocket; Track B, Step 11) -------------------
+# --- Realtime adapter (OpenAI Realtime protocol over WebSocket) -------------------
 REALTIME_TURN_DETECTION = ("server_vad", "manual")
 REALTIME_SAMPLE_RATE_RANGE = (8000, 48000)
 
@@ -270,7 +270,7 @@ class TTSConfig(BaseModel):
     device: str = "auto"
     base_url: Optional[str] = None
     api_key_env: Optional[str] = None
-    # provider: huggingface only (Track B, Step 14)
+    # provider: huggingface only
     route: str = "auto"                   # auto | providers | endpoint | local
     hf_provider: str = "auto"             # the Inference Provider when route is providers (auto: from the Hub)
     endpoint_url: Optional[str] = None    # a dedicated Inference Endpoint URL
@@ -284,7 +284,7 @@ class STTConfig(BaseModel):
     compute_type: str = "auto"
     base_url: Optional[str] = None
     api_key_env: Optional[str] = None
-    # provider: huggingface only (Track B, Step 14)
+    # provider: huggingface only
     route: str = "auto"                   # auto | providers | endpoint | local
     hf_provider: str = "auto"             # the Inference Provider when route is providers (auto: from the Hub)
     endpoint_url: Optional[str] = None    # a dedicated Inference Endpoint URL
@@ -325,7 +325,7 @@ class ProjectConfig(BaseModel):
     scenarios: list[Scenario] = []
     datasets: list[DatasetSource] = []    # production datasets (docs/production-datasets.md)
     scenario_packs: list[Union[str, ScenarioPackRef]] = []   # built-in packs (docs/scenario-packs.md)
-    detectors: list[DetectorConfig] = []  # Track D: audio detectors, off by default (docs/detectors.md)
+    detectors: list[DetectorConfig] = []  # audio detectors, off by default (docs/detectors.md)
     config_dir: Path                     # folder of the config file
     warnings: list[str] = []              # every config warning, in SPEC.md section 8.2 order
 
@@ -553,7 +553,7 @@ def load_config(path: str | os.PathLike[str]) -> ProjectConfig:
     _check_voice_config(cfg)
     domain_warnings = _check_scenarios(cfg)
     check_dataset_sources(cfg.datasets, cfg.config_dir)   # production datasets: shape only
-    for field_path, message in detector_config_problems(cfg.detectors, cfg.voice_config is not None):   # Track D
+    for field_path, message in detector_config_problems(cfg.detectors, cfg.voice_config is not None):
         raise ConfigError(field_path, message)
 
     warnings = list(domain_warnings)
@@ -660,7 +660,7 @@ def _check_agent(cfg: ProjectConfig) -> None:
 
 
 def _check_realtime(realtime: Optional[RealtimeConfig]) -> None:
-    """The ``agent.realtime`` rules (Track B, Step 11). Values are never echoed for URLs or keys."""
+    """The ``agent.realtime`` rules. Values are never echoed for URLs or keys."""
     if realtime is None or not (realtime.url or "").strip():
         raise ConfigError("agent.realtime.url", "required when agent.adapter is realtime")
     realtime.url = realtime.url.strip()
@@ -704,7 +704,7 @@ def _check_voice_config(cfg: ProjectConfig) -> None:
             raise ConfigError(f"voice_config.{side}.base_url", f"required when provider is {sub.provider}")
         if sub.provider in _PROVIDERS_NEEDING_MODEL and not (sub.model or "").strip():
             raise ConfigError(f"voice_config.{side}.model", f"required when provider is {sub.provider}")
-        if sub.provider == "huggingface":   # Track B, Step 14
+        if sub.provider == "huggingface":
             _check_huggingface_voice(sub, side)
     # local_light TTS: voice_config.tts.model is a folder holding the Kokoro files; a relative folder
     # is relative to the config file's folder, so it is resolved here (FIXES-ROUND-3-SPEC.md B1).
@@ -721,7 +721,7 @@ HF_VOICE_ROUTES = ("auto", "providers", "endpoint", "local")
 
 
 def _check_huggingface_voice(sub: Any, side: str) -> None:
-    """``provider: huggingface`` rules (Track B, Step 14): a known ``route``; ``endpoint_url`` is http(s)
+    """``provider: huggingface`` rules: a known ``route``; ``endpoint_url`` is http(s)
     and required for ``route: endpoint``; a model id is required unless the route is an endpoint."""
     field = f"voice_config.{side}"
     sub.route = (sub.route or "auto").strip()
@@ -1088,7 +1088,7 @@ PROVIDER_KEY_NAMES: dict[str, Optional[str]] = {
     "lambda_ai": "LAMBDA_API_KEY",
     "snowflake": "SNOWFLAKE_JWT",
     "oci": None,                        # OCI_USER / OCI_FINGERPRINT / OCI_TENANCY / OCI_KEY signing
-    # Track B, Step 13: LiteLLM's Hugging Face chat path reads HF_TOKEN first (then HUGGINGFACE_API_KEY,
+    # LiteLLM's Hugging Face chat path reads HF_TOKEN first (then HUGGINGFACE_API_KEY,
     # which its table names); HF_TOKEN is the variable Hugging Face documents. api_key_env overrides it.
     "huggingface": "HF_TOKEN",
 }
@@ -1237,7 +1237,7 @@ def api_key_for_role(cfg: ProjectConfig, role: str, toml: Optional[TomlConfig] =
     if env_name:
         return require_key(env_name, toml)
     name = key_name_for_model(model, _MODEL_FIELDS[role], role_custom_llm_provider(options))
-    # Track B, Step 13: a Hugging Face model reads HF_TOKEN, or HUGGINGFACE_API_KEY when only that is set
+    # a Hugging Face model reads HF_TOKEN, or HUGGINGFACE_API_KEY when only that is set
     # (the two variables LiteLLM's Hugging Face chat path reads, in that order).
     if name == "HF_TOKEN" and resolve_key(name, toml) is None and resolve_key("HUGGINGFACE_API_KEY", toml):
         name = "HUGGINGFACE_API_KEY"
@@ -1312,7 +1312,7 @@ def static_key_names() -> list[str]:
     names = list(STANDARD_KEY_NAMES)
     names += [_fallback_key_name(target) for target in PROVIDER_KEY_ALIASES.values()]
     names += [name for name in PROVIDER_KEY_NAMES.values() if name]
-    names += list(INTEGRATION_KEY_NAMES)   # Track D
+    names += list(INTEGRATION_KEY_NAMES)
     return list(dict.fromkeys(names))
 
 

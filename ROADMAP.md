@@ -47,7 +47,7 @@ This page lists what is planned for Impulse after 0.1.0, so you can see where it
 | Planned | What it adds |
 |---|---|
 | GitHub Action on real runners | The composite action (`action.yml`) is tested locally with bash but has not run on GitHub Actions yet. Planned: verify it on Linux, macOS and Windows runners and publish it to the Marketplace once a release is tagged. |
-| First PyPI release | The package builds cleanly and passes `twine check --strict`; the upload is the maintainer's step (`RELEASE-CHECKLIST.md`). Until then, install from GitHub. |
+| First PyPI release | The package builds cleanly and passes `twine check --strict`; the upload is still to come. Until then, install from GitHub. |
 | A real-model timing of the 5-minute example | Verified with the dry run and with mocked models only; the time with a hosted model and with Ollama on a laptop CPU is still to be measured and written into [Verified setups](docs/verified-setups.md). |
 | `impulse doctor --json` | Machine-readable rows and fixes for CI and the agent skill. |
 

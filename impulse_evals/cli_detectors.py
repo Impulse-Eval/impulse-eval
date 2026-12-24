@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""``impulse dataset detect``: the enabled detectors on the recordings of imported calls (Track D,
-docs/detectors.md). Registered on ``impulse dataset`` by ``impulse_evals.cli`` (``register``).
+"""``impulse dataset detect``: the enabled detectors on the recordings of imported calls
+(docs/detectors.md). Registered on ``impulse dataset`` by ``impulse_evals.cli`` (``register``).
 
 Results go to ``.impulse/datasets/<name>/detectors.json``: findings to read, never labels. Exit codes:
 0 when the checks ran (an unavailable detector is listed as such, never as a result); 2 for a usage or

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""What a run tells the user about its Hugging Face models (Track B, Step 14).
+"""What a run tells the user about its Hugging Face models.
 
 - ``dry_run_lines(cfg, toml)``: printed by ``impulse run --dry-run``: an upper estimate of the hosted
   Hugging Face calls a real run makes, per role (nothing is called; no network).

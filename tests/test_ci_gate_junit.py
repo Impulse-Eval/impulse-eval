@@ -131,7 +131,7 @@ def test_gate_flags_exactly_the_scenarios_fail_on_reasons_flags(run_builder, lev
 def test_diverged_is_read_defensively_and_never_counts(run_builder):
     from impulse_evals.models import ScenarioResult
 
-    class ReplayResult(ScenarioResult):   # the replay-mode field may be an "outcome" (Track A)
+    class ReplayResult(ScenarioResult):   # the replay-mode field may be an "outcome"
         outcome: str = "diverged"
 
     b = run_builder
@@ -395,7 +395,7 @@ def test_render_junit_marks_diverged_as_skipped(run_builder):
     from impulse_evals.junit import render_junit
 
     b = run_builder
-    # ScenarioResult.diverged (Track A) holds why the replay stopped; not None = diverged.
+    # ScenarioResult.diverged holds why the replay stopped; not None = diverged.
     replayed = b.scenario_result("replayed").model_copy(update={"diverged": "the reply no longer fits"})
     plain = b.scenario_result("plain")
     run = b.run([replayed, plain])
@@ -424,7 +424,7 @@ def test_render_junit_source_and_call_id_properties(run_builder):
 
 
 def test_real_replay_fields_diverged_reason_and_origin(run_builder):
-    """Merge 1: Track A's real fields. ``ScenarioResult.diverged`` is the reason string (not a bool)
+    """The real replay fields. ``ScenarioResult.diverged`` is the reason string (not a bool)
     and ``ScenarioResult.origin`` carries source / call_id. A diverged replay is never a failure,
     is skipped in JUnit with its reason, and never counts in a pass rate."""
     from impulse_evals.junit import render_junit

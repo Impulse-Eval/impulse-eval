@@ -379,7 +379,7 @@ ASR_TASK = "automatic-speech-recognition"
 
 class LocalHFPipelineSTT(STTProvider):
     """Speech to text with a ``transformers`` ``automatic-speech-recognition`` pipeline, for any Hub
-    speech-to-text model that is not a faster-whisper (CTranslate2) model (Track B, Step 14: the local
+    speech-to-text model that is not a faster-whisper (CTranslate2) model (the local
     route of the ``huggingface`` provider; the ``[hf-local]`` extra). Same loading, threading and error
     rules as ``LocalHFSTT``: one pipeline per model id, cached, run in a worker thread; a load or
     inference failure is a ``VoiceError`` so the runner keeps the turn.

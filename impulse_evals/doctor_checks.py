@@ -13,7 +13,7 @@ The rows are ``(status, check, detail)`` tuples (``cli._Row`` fields), status PA
   WAV (``voice/audio_utils.ensure_wav``). Voice mode only; INFO, never FAIL: most providers send WAV.
 * ``livekit_server_rows``: a TCP connect to the LiveKit server in ``agent.livekit.url`` (no room is
   joined, nothing is sent).
-* ``dataset_rows``: every ``datasets:`` file through Track A's ``validate_dataset_file`` (local, read
+* ``dataset_rows``: every ``datasets:`` file through ``validate_dataset_file`` (local, read
   only): FAIL with its error, INFO with the first problems when lines are skipped. Problem texts carry
   line numbers and field names, never values; they still go through the CLI redactor.
 
@@ -545,7 +545,7 @@ def fix_for(status: str, check: str, detail: str) -> Optional[str]:
         return "fix the file so at least one call is valid (format: docs/production-datasets.md), or check datasets[].format"
     if check.startswith("hf ") or check.startswith("HF ") or "hugging" in check.lower():
         return "follow the hint on this row; docs/hugging-face.md explains each Hugging Face check"
-    # Final merge: the rows of Track D (impulse serve, detectors; docs/api-server.md, docs/detectors.md).
+    # The rows of impulse serve and the detectors (docs/api-server.md, docs/detectors.md).
     if check == "DETECTIF_API_KEY":
         return "create a key at platform.detectif.ai (API keys), then " + _SET_KEY.format(name="DETECTIF_API_KEY")
     if check.startswith("detector "):

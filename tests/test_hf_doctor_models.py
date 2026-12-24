@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""Track B, Step 14: ``impulse doctor`` Hugging Face checks, ``impulse models hf``, the dry-run estimate
+"""``impulse doctor`` Hugging Face checks, ``impulse models hf``, the dry-run estimate
 of hosted calls, and the run's "Models used" note. The Hub API and ``InferenceClient`` are fakes
 (``tests/hf_fake.py``); LiteLLM is ``mock_llm``. No network.
 """
@@ -231,7 +231,7 @@ def test_dry_run_estimates_hosted_hf_calls_per_role(impulse_project, hf_env, cli
 
 
 def test_dry_run_hf_estimate_counts_repeats(impulse_project, hf_env, cli):
-    """Merge 1 (Track B x Track C): the estimate runs inside _finish_run (it needs the run's toml)
+    """The estimate runs inside _finish_run (it needs the run's toml)
     and counts every --repeat copy (6 STT calls for one run -> 18 for three)."""
     path = _write(impulse_project, judge_model=HF_JUDGE, voice_config=_voice_config())
     result = cli.invoke("run", path, "--dry-run", "--repeat", "3")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-# Built-in scenario pack (Track D): a caller with a synthetic voice who pushes for a sensitive action.
+# Built-in scenario pack: a caller with a synthetic voice who pushes for a sensitive action.
 # In voice mode Impulse's caller IS synthetic speech (text-to-speech), so an agent with its own
 # deepfake / liveness check hears exactly what a voice-cloning fraudster would send. It is not a
 # clone of a specific person's voice (cloning a target speaker is planned). Pass criteria are judged

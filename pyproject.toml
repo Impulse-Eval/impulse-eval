@@ -25,7 +25,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Testing",
-    # Track S, Step 7 (PyPI-ready). No licence classifier: PEP 639 forbids one next to License-Expression.
+    # No licence classifier: PEP 639 forbids one next to License-Expression.
     "Environment :: Console",
     "Framework :: Pytest",
     "Operating System :: OS Independent",
@@ -59,7 +59,7 @@ local = ["faster-whisper", "transformers", "soundfile"]
 # Light local voice (local_light): Kokoro ONNX TTS + faster-whisper STT, no PyTorch. kokoro-onnx 0.6.1
 # declares Requires-Python <3.14; on 3.14 install it with --ignore-requires-python (see the docs).
 light = ['kokoro-onnx>=0.6.1,<0.7; python_version < "3.14"', "faster-whisper"]
-# Track D: the server extra's packages are in dev too, so CI runs the impulse serve tests.
+# the server extra's packages are in dev too, so CI runs the impulse serve tests.
 dev = ["pytest-asyncio", "ruff", "mypy", "fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 # OpenAI Realtime-compatible adapter (agent.adapter: realtime). websockets is already a base dependency;
 # the extra pins the version whose asyncio client the adapter uses.
@@ -68,10 +68,10 @@ realtime = ["websockets>=13"]
 # text-to-speech model. Overlaps [local] (which adds faster-whisper for the local_hf provider); torch is
 # the user's own install choice, as for [local].
 hf-local = ["transformers", "soundfile", "huggingface_hub"]
-# Track D: the self-hosted API (impulse serve). python-multipart reads dataset uploads.
+# the self-hosted API (impulse serve). python-multipart reads dataset uploads.
 server = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
 
-# Track S, Step 7 (PyPI-ready): the links shown on the PyPI page.
+# the links shown on the PyPI page.
 [project.urls]
 Homepage = "https://github.com/Impulse-Eval/impulse-eval"
 Documentation = "https://github.com/Impulse-Eval/impulse-eval/blob/main/docs/index.md"
@@ -110,7 +110,7 @@ exclude = [
     "/AUDIT.md",
     "/AUDIT-FIXES.md",
     "/.github",
-    # Track S, Step 7: the parallel build's planning files, the release checklist, and local build output
+    # planning files, the release checklist, and local build output
     # and virtual environments (also git-ignored).
     "/PROGRESS-*.md",
     "/FEATURE-AUDIT*.md",

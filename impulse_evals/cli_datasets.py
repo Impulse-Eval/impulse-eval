@@ -444,7 +444,7 @@ def triage_command(
         return
     llm = _dataset_llm(dataset, config, "primary", "impulse dataset triage")
     estimate = estimate_triage(records, prompt)
-    # Track D: the Detectif call-answer detector, when --config enables it (docs/detectors.md).
+    # the Detectif call-answer detector, when --config enables it (docs/detectors.md).
     if config is not None:
         from impulse_evals.detectors.datasets import configure_triage_classifier
 

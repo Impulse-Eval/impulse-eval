@@ -342,7 +342,7 @@ def _config_redactor(config: ProjectConfig, toml: Optional[TomlConfig]) -> _Reda
         voice = config.voice_config
         names.extend([voice.tts.api_key_env, voice.stt.api_key_env])
         values.extend(url_credentials(voice.tts.base_url) + url_credentials(voice.stt.base_url))
-    # Track B: the Realtime adapter's bearer key and URL credentials.
+    # the Realtime adapter's bearer key and URL credentials.
     if agent.realtime is not None:
         key_env = (agent.realtime.api_key_env or "").strip()
         if key_env:
@@ -351,7 +351,7 @@ def _config_redactor(config: ProjectConfig, toml: Optional[TomlConfig]) -> _Reda
             if token:
                 values.append(token.strip())
         values.extend(url_credentials(agent.realtime.url))
-    # Track B, Step 14: HF_TOKEN (no *_API_KEY ending) whenever a role uses Hugging Face, the token
+    # HF_TOKEN (no *_API_KEY ending) whenever a role uses Hugging Face, the token
     # `hf auth login` stored when a voice role does, and the voice endpoint URLs' credentials.
     from impulse_evals.hf.config import hf_redaction_names, hf_redaction_values
 
@@ -360,7 +360,7 @@ def _config_redactor(config: ProjectConfig, toml: Optional[TomlConfig]) -> _Reda
     if config.voice_config is not None:
         for block in (config.voice_config.tts, config.voice_config.stt):
             values.extend(url_credentials(getattr(block, "endpoint_url", None)))
-    # Track D: the detectors' key variables (DETECTIF_API_KEY is in config.INTEGRATION_KEY_NAMES).
+    # the detectors' key variables (DETECTIF_API_KEY is in config.INTEGRATION_KEY_NAMES).
     for detector in config.detectors:
         names.append(getattr(detector, "api_key_env", None))
         values.extend(url_credentials(getattr(detector, "url", None) or getattr(detector, "base_url", None)))
@@ -548,7 +548,7 @@ def default_adapter_factory(
         from impulse_evals.adapters.http_adapter import HTTPAdapter
 
         return HTTPAdapter(config, redact=redact)
-    if adapter == "realtime":   # Track B, Step 11: OpenAI Realtime protocol (HF speech-to-speech)
+    if adapter == "realtime":   # OpenAI Realtime protocol (HF speech-to-speech)
         from impulse_evals.adapters.realtime_adapter import RealtimeAdapter
 
         return RealtimeAdapter(config, redact=redact)
@@ -1544,7 +1544,7 @@ async def _run_scenario(
         for index, failure in enumerate(evaluation.failures)
         if index >= first_unreported and index not in evaluation.stopped
     ]
-    # Track D (docs/detectors.md): audio detectors after the judge; none without a detectors: block.
+    # Audio detectors (docs/detectors.md) run after the judge; none without a detectors: block.
     # Report-only unless a threshold is set; a gating detector that is unavailable leaves no verdict.
     from impulse_evals.detectors.hook import run_detectors
 
@@ -1573,7 +1573,7 @@ async def _run_scenario(
         evaluation_warnings=[
             EVALUATION_FAILED_WARNING.format(scenario_name=scenario.name, check_id=check_id, message=message)
             for check_id, message in unreported
-        ] + detected.warnings,   # Track D: detector notes (deduplicated with the run warnings)
+        ] + detected.warnings,   # detector notes (deduplicated with the run warnings)
         voice_warnings=voice_warnings,
     )
 
@@ -1796,7 +1796,7 @@ async def run(
         warnings.extend(outcome.adapter_warnings)
         warnings.extend(outcome.voice_warnings)   # Impulse's own STT failures, one per failed turn
     warnings.extend(setup.judge.get_warnings())
-    # Track B, Step 14: which model and route served each role (only when a role uses Hugging Face).
+    # which model and route served each role (only when a role uses Hugging Face).
     from impulse_evals.hf.report import model_note
 
     with contextlib.suppress(Exception):   # a note never costs the finished run

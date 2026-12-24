@@ -256,7 +256,7 @@ def domain_mismatch_warning(system_prompt: str, detected: str, domain: str) -> s
 
 _FENCE_RE = re.compile(r"```[^\n`]*\n(.*?)(?:```|\Z)", re.DOTALL)
 _GENERATOR_FIELDS = ("language", "domain", "assertions", "inject_events", "seed")
-# Production-dataset fields (Track A) are never taken from a model answer (a model must not turn a
+# Production-dataset fields are never taken from a model answer (a model must not turn a
 # generated scenario into a replay or label it as production).
 PRODUCTION_FIELDS = ("source", "dataset", "call_id", "failure_note", "failure_turn", "cluster", "replay")
 

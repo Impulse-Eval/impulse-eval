@@ -3,8 +3,7 @@
 """A scripted, local OpenAI Realtime-compatible WebSocket server for the realtime adapter tests.
 
 It listens on 127.0.0.1 with a random free port (port 0), like the Hugging Face ``speech-to-speech
-serve`` endpoint it stands in for (``/v1/realtime``). Event names follow the confirmed protocol
-(FEATURE-AUDIT.md, Track B). Nothing here reaches the network.
+serve`` endpoint it stands in for (``/v1/realtime``). Event names follow the confirmed protocol. Nothing here reaches the network.
 
 Script it with:
 

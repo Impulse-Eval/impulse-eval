@@ -30,7 +30,7 @@ __all__ = [
     "SNRDetectorConfig",
 ]
 
-# Track D: the next free odd VOICE- IDs after VOICE-039 (metrics/base.py KNOWN_METRIC_IDS).
+# the next free odd VOICE- IDs after VOICE-039 (metrics/base.py KNOWN_METRIC_IDS).
 DETECTOR_METRIC_IDS = {
     "snr": "VOICE-041",
     "http": "VOICE-043",

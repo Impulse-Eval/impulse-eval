@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 VITAF Technologies
-"""``impulse models hf``: find Hugging Face Hub models for a role (Track B, Step 14).
+"""``impulse models hf``: find Hugging Face Hub models for a role.
 
 ``impulse models hf --task llm|stt|tts [--provider NAME] [--search TEXT] [--language CODE] [--limit N] [--json]``
 
