@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement at
-shrikant.s@testvoiceai.live.
+shrikantsawant453@gmail.com.
 All complaints will be reviewed and investigated promptly and fairly.
 
 Community leaders must respect the privacy and security of the reporter of any

@@ -174,4 +174,4 @@ The most useful help right now is to **[test noise simulation](docs/contributing
 
 All of Impulse Evals, including the plugin API and the compliance packs, is under the Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Use, modify, embed and offer it as a service, commercially too; keep `LICENSE` and `NOTICE` when you redistribute it. Trademark: the licence grants no rights to the "Impulse" name or logo. Plain-language summary: [LICENSING.md](LICENSING.md).
 
-**Need help setting up custom adapters, CI pipelines, or DPDP / RBI KYC / HIPAA compliance suites for your voice agents?** Reach out at **shrikant.s@testvoiceai.live**. Bug reports, feature requests and ideas are welcome there too.
+**Need help setting up custom adapters, CI pipelines, or DPDP / RBI KYC / HIPAA compliance suites for your voice agents?** Reach out at **shrikantsawant453@gmail.com**. Bug reports, feature requests and ideas are welcome there too.
